@@ -85,6 +85,37 @@ function inBox(x, y, box) {
 }
 
 (async () => {
+    await test('Turbo cooldown: load accumulation, gentle cooling, engine-off freeze, missing telemetry and transient OK', () => {
+        const { TurboCooldown } = require(path.join(APP_DIR, 'signals.js'));
+        const c = new TurboCooldown();
+        let now = 100000;
+        const hard = { rpm: 2600, boostBar: 1.0, torqueNm: 500, pedalPct: 90 };
+        const gentle = { rpm: 1800, boostBar: 0.1, torqueNm: 80, pedalPct: 12 };
+        const step = (d, n) => { let s; for (let i = 0; i < n; i++) { now += 1000; s = c.feed(now, d); } return s; };
+        assert.strictEqual(step(gentle, 30), null);
+        assert.strictEqual(step(hard, 2), null);
+        const active = step(hard, 10);
+        assert(active && active.seconds > 30 && active.mode === 'hold');
+        const left = c.left;
+        step({ rpm: 0 }, 60);
+        assert.strictEqual(c.left, left);
+        step({ rpm: 1800 }, 20);
+        assert.strictEqual(c.left, left);
+        const resumed = step(gentle, 5);
+        assert(resumed.seconds < active.seconds && resumed.mode === 'cooling');
+        now += 60000;
+        const afterGap = c.left;
+        c.feed(now, gentle);
+        assert.strictEqual(c.left, afterGap);
+        const ok = step(gentle, Math.ceil(c.left));
+        assert(ok && ok.mode === 'ok');
+        assert.strictEqual(step(gentle, 6), null);
+        assert(step(hard, 12).seconds > 0);
+        assert(step(hard, 100).seconds <= 180);
+        const braking = new TurboCooldown();
+        for (let i = 0; i < 30; i++) braking.feed(i * 1000, { rpm: 4800, torqueNm: -50, boostBar: 0, pedalPct: 0 });
+        assert.strictEqual(braking.state, null);
+    });
     await test('Cockpit+ shares requested fresh temperatures and stops sharing when engine is off', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cockpit-info-'));
         const now = Date.now();
@@ -3327,7 +3358,7 @@ function inBox(x, y, box) {
         assert.strictEqual(appSpec.id, 'id7_cockpit_plus');
         assert.strictEqual(appSpec.title, 'Cockpit+');
         assert.strictEqual(appSpec.loggingId, 'OA7C');
-        assert.strictEqual(appSpec.version, '0.9.32');
+        assert.strictEqual(appSpec.version, '0.9.33');
         assert.strictEqual(appSpec.requires && appSpec.requires['cluster-render'], '2.9.11');
         assert.strictEqual(appSpec.requires && appSpec.requires['waze-on-cluster'], '2.9.7');
         assert.strictEqual(appSpec.requires && appSpec.requires['cockpit-fullview'], '1.1.0');
