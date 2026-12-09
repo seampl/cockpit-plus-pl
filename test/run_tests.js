@@ -4381,6 +4381,7 @@ function inBox(x, y, box) {
         const mt2 = new MediaTracker();
         assert.strictEqual(mt2.feedHmiCoverArt({ coverArtId: 2, totalSize: iconPng.length, offset: 0, coverArt: iconPng }, true, false), true);
         mt2.feedHmiMetadata({ firstLineText: 'Song 2', firstLineType: 3, secondLineText: 'Artist 2', secondLineType: 1, trackId: 2 }, Date.now());
+        mt2._lastTrackChangeAt = mt2._coverUpdatedAt + 1;
         mt2.feedMediaPlayerMetadata([{ key: 'TITLE', value: 'Song 2' }, { key: 'ARTIST', value: 'Artist 2' }], Date.now());
         assert.strictEqual(mt2._coverPending, false, 'Cover received just before metadata must keep _coverPending=false');
         const half = Math.floor(iconPng.length / 2);
