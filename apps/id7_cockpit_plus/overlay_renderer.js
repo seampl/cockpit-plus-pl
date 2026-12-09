@@ -534,7 +534,7 @@ function fitTextLine(cv, str, maxW, sizes, fontName) {
 
 function paintSoftBackdrop(cv, level, isRight) {
     cv.clear(COL.clear);
-    const alpha = { soft: 76, standard: 128, strong: 180 }[level] || 0;
+    const alpha = (isRight ? { soft: 100, standard: 156, strong: 195 } : { soft: 76, standard: 128, strong: 180 })[level] || 0;
     if (!alpha) return;
     const cx = cv.w * (isRight ? 0.41 : 0.5);
     const cy = cv.h * 0.5;
@@ -546,7 +546,12 @@ function paintSoftBackdrop(cv, level, isRight) {
         for (let x = 0; x < cv.w; x++) {
             const nx = Math.abs((x + 0.5 - cx) / rx);
             const r = Math.pow(nx * nx * nx + ny * ny * ny, 1 / 3);
-            const k = clamp((1 - r) / 0.55, 0, 1);
+            let k = clamp((1 - r) / (isRight ? 0.38 : 0.55), 0, 1);
+            if (isRight) {
+                const edgeX = Math.min(x, cv.w - 1 - x) / Math.max(1, cv.w * 0.12);
+                const edgeY = Math.min(y, cv.h - 1 - y) / Math.max(1, cv.h * 0.15);
+                k = Math.min(k, clamp(edgeX, 0, 1), clamp(edgeY, 0, 1));
+            }
             const a = Math.round(alpha * k * k * (3 - 2 * k));
             const i = (y * cv.w + x) * 4;
             if (a) d[i + 3] = a;
@@ -1361,7 +1366,7 @@ class OverlayRenderer {
         const speedPlate = resolvePlateStyle(s.speedPlate, 'none');
         const belowSpeedPlate = resolvePlateStyle(s.belowSpeedPlate, 'none');
         const turnCardPlate = resolvePlateStyle(s.turnCardPlate, 'glass_light');
-        const etaPillPlate = resolvePlateStyle(s.etaPillPlate, 'glass_light');
+        const etaPillPlate = resolvePlateStyle(s.etaPillPlate, 'none');
         const cornerRightMode = resolveCornerRightMode(s.cornerRightDisplay, profile, t, hvSocGaugeEnabled);
         const rightWidgetMode = s.rightWidgetMode || (((s.widgetMedia !== false ? 'M' : '') + (s.widgetTrip !== false ? 'T' : '') + (s.widgetTpms ? 'P' : '')) || 'off');
         const hudHeadwayMode = s.hudHeadway || 'full';
@@ -1950,7 +1955,13 @@ class OverlayRenderer {
                     w: RIGHT_WIDGET_BASE.w,
                     h: RIGHT_WIDGET_BASE.h,
                 };
-                this._syncSoftBackdrop('right_backdrop', rwRect, fullviewMapLive && !shouldBlankHide ? (s.rightWidgetBackdrop || 'standard') : 'off', true);
+                const bx = Math.max(0, rwRect.x - 32), by = Math.max(0, rwRect.y - 36);
+                const backRect = {
+                    x: bx, y: by,
+                    w: Math.min(1920 - bx, rwRect.w + 64),
+                    h: Math.min(720 - by, rwRect.h + 72),
+                };
+                this._syncSoftBackdrop('right_backdrop', backRect, fullviewMapLive && !shouldBlankHide ? (s.rightWidgetBackdrop || 'standard') : 'off', true);
                 const lRw = this._ensureOrLocal('right_widget', Object.assign({ target: 'panel', visible: !shouldBlankHide, z: 11 }, rwRect));
                 if (rightWidgetPage === 'charging') {
                     const hvVKey = (typeof t.hvVolts === 'number' && isFinite(t.hvVolts)) ? Math.round(t.hvVolts) : -1;
@@ -3620,7 +3631,7 @@ class OverlayRenderer {
         cv.clear(COL.clear);
         if (!eta || (!eta.text && typeof eta.remainMeters !== 'number')) return false;
 
-        const plateStyle = resolvePlateStyle(plateOpt, 'glass_light');
+        const plateStyle = resolvePlateStyle(plateOpt, 'none');
         const plateOn = plateStyle !== 'none' && plateStyle !== 'outline_only';
         if (plateStyle !== 'none') {
             const rad = Math.floor((cv.h - 6) / 2);
