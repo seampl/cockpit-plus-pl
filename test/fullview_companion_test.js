@@ -614,13 +614,17 @@ function testClusterWidgetPlateToggles() {
     return n;
   }
 
-  // 1. Default plate configuration: speed frameless, nav widgets light translucent glass ('glass_light', neutral RGB)
+  // 1. Default plate configuration: speed and ETA frameless, turn card light translucent glass
   r.render(model, { enabled: true, mapHostMode: 'fullview_dials', clusterSpeedOverlay: 'on' }, 2000);
   assert.strictEqual(r.layers.guidance_turn_card.visible, true, 'turn card must read maneuver from hn.show when hn.guide is provider string');
   assert.strictEqual(r.layers.guidance_turn_card.rect.y, 18, 'turn card relocated into 5AU top-center pocket');
   assert.strictEqual(r.layers.lane_guidance, undefined, 'cluster lane_guidance layer must be removed (stock OEM cluster lanes used)');
   assert.strictEqual(pxAt(r.layers.speed.cv, 24, 10)[3], 0, 'speed default frameless body sample must be transparent');
   assert.strictEqual(pxAt(r.layers.guidance_turn_card.cv, 6, 10)[3], 0, 'auto_fit turn card outer left margin must stay transparent');
+  const defaultEta = r.layers.eta_pill.cv;
+  assert.strictEqual(pxAt(defaultEta, Math.round(defaultEta.w / 2), 10)[3], 0, 'ETA default frameless body sample must be transparent');
+  assert.ok(countNonZero(defaultEta) > 200, 'ETA default frameless mode must render glyphs');
+  r.render(model, { enabled: true, mapHostMode: 'fullview_dials', clusterSpeedOverlay: 'on', etaPillPlate: 'glass_light' }, 2050);
   for (const name of ['guidance_turn_card', 'eta_pill']) {
     const cv = r.layers[name].cv;
     const p = pxAt(cv, Math.round(cv.w / 2), 10);
