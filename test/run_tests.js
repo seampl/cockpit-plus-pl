@@ -145,6 +145,9 @@ function inBox(x, y, box) {
         assert(alpha(150, 90) > soft && alpha(1, 1) === 0);
         paintSoftBackdrop(cv, 'standard', true);
         assert(alpha(120, 90) > 0 && alpha(299, 90) === 0);
+        for (let x = 0; x < cv.w; x++) assert(alpha(x, 0) === 0 && alpha(x, cv.h - 1) === 0);
+        for (let y = 0; y < cv.h; y++) assert(alpha(0, y) === 0 && alpha(cv.w - 1, y) === 0);
+        assert(alpha(120, 10) < alpha(120, 30) && alpha(120, 169) < alpha(120, 149));
         paintSoftBackdrop(cv, 'off', true);
         assert.strictEqual(alpha(120, 90), 0);
     });
@@ -3358,9 +3361,9 @@ function inBox(x, y, box) {
         assert.strictEqual(appSpec.id, 'id7_cockpit_plus');
         assert.strictEqual(appSpec.title, 'Cockpit+');
         assert.strictEqual(appSpec.loggingId, 'OA7C');
-        assert.strictEqual(appSpec.version, '0.9.33');
+        assert.strictEqual(appSpec.version, '0.9.34');
         assert.strictEqual(appSpec.requires && appSpec.requires['cluster-render'], '2.9.11');
-        assert.strictEqual(appSpec.requires && appSpec.requires['waze-on-cluster'], '2.9.7');
+        assert.strictEqual(appSpec.requires && appSpec.requires['waze-on-cluster'], '2.9.8');
         assert.strictEqual(appSpec.requires && appSpec.requires['cockpit-fullview'], '1.1.0');
         assert(!appSpec.npmFiles, 'jpeg_decoder.js must be bundled directly without npmFiles');
         assert(fs.existsSync(path.join(APP_DIR, 'jpeg_decoder.js')));
