@@ -1,8 +1,8 @@
 {
   "id": "id7_cockpit_plus",
   "title": "Cockpit+",
-  "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Automatically hides duplicate BMW maneuver guidance only while the FullView turn card is actually shown. Adjustable feathered backgrounds under speed and right-side widgets.",
-  "version": "0.9.31",
+  "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Automatically hides duplicate BMW maneuver guidance only while the FullView turn card is actually shown. Adjustable feathered backgrounds under speed and right-side widgets. Shares fresh temperatures with Cluster Info.",
+  "version": "0.9.32",
   "autostart": true,
   "license": "GPL-3.0-only",
   "vendor": "idrive7-cockpit-plus",
@@ -1735,7 +1735,7 @@
       "key": "speedFontStyle",
       "label": "Krój cyfr prędkości",
       "type": "choice",
-      "default": "sport",
+      "default": "oem",
       "options": [
         [
           "sport",
