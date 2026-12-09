@@ -742,6 +742,13 @@ function blitCoverArt(cv, ox, oy, cover, radius) {
     cv.strokeRoundRect(ox, oy, side, side, rad, 1, [255, 255, 255, 52]);
 }
 
+function driveModeBadge(mode) {
+    if (mode === 'eco') return { text: 'ECO PRO', col: COL.softBlue };
+    if (mode === 'comfort') return { text: 'COMFORT', col: COL.white };
+    if (mode === 'sport') return { text: 'SPORT', col: COL.red };
+    return null;
+}
+
 function resolveCornerRightMode(settingVal, profile, t, hvSocGaugeOn) {
     const mode = settingVal || 'oil';
     if (mode === 'off') return 'off';
@@ -1337,7 +1344,9 @@ class OverlayRenderer {
         const showBsLine1 = belowSpeedLine1 !== 'off';
         const showBsLine2 = belowSpeedLine2 !== 'off';
         const brakeMode = s.brakeIndicator || 'bar_num';
-        const cornerLeftMode = s.cornerLeftDisplay || 'cool_only';
+        const rawCornerLeftMode = s.cornerLeftDisplay || 'cool_only';
+        const cornerLeftMode = s.driveModeDisplay !== false && rawCornerLeftMode === 'off' && driveModeBadge(t.driveMode)
+            ? 'drive_mode' : rawCornerLeftMode;
         const hvSocGaugeEnabled = !safeMinimal && s.hvSocGauge !== false;
         const cabinTempEnabled = !safeMinimal && s.cabinTempDisplay !== false;
         const speedMode = s.clusterSpeedOverlay;
@@ -2475,8 +2484,16 @@ class OverlayRenderer {
         }
     }
 
+    _paintDriveMode(cv, mode) {
+        const badge = driveModeBadge(mode);
+        if (!badge) return;
+        const fit = fitTextLine(cv, badge.text, cv.w - 8, [22, 20, 18, 16, 14], 'bold');
+        drawTextOutline(cv, fit.text, 4, cv.h - 12, fit.size, badge.col, { font: 'bold', align: 'left' });
+    }
+
     _paintCornerLeft(cv, t, units, mode, coldOilC, isBev) {
         cv.clear(COL.clear);
+        if (mode === 'drive_mode') { this._paintDriveMode(cv, t.driveMode); return; }
         const maxW = Math.max(40, cv.w - 6);
         if (isBev && typeof t.oilTempC !== 'number' && typeof t.coolantTempC !== 'number') {
             const bt = formatTemp(t.battTempC, units);
@@ -3236,6 +3253,7 @@ class OverlayRenderer {
 
     _paintMapLeft(cv, t, units, mode, coldOilC) {
         cv.clear(COL.clear);
+        if (mode === 'drive_mode') { this._paintDriveMode(cv, t.driveMode); return; }
         const drawOil = mode === 'oil_cool' || mode === 'oil_gbx';
         if (drawOil) {
             const oil = formatTemp(t.oilTempC, units);
@@ -3733,6 +3751,7 @@ module.exports = {
     inspectClusterSlotConfig,
     changes,
     resolveCornerRightMode,
+    driveModeBadge,
     formatLeadHeadwayParts,
     cabinHvacPalette,
     BELOW_SPEED_BASE,
