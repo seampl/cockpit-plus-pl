@@ -40,7 +40,7 @@ const unitsMod = require(path.join(APP_DIR, 'units'));
 const { EfficiencyTracker } = require(path.join(APP_DIR, 'efficiency'));
 const { VehicleProfile, coldRevCeilingRpm, detectAnomaly } = require(path.join(APP_DIR, 'vehicle_profile'));
 const {
-    OverlayRenderer, inspectClusterSlotConfig, resolveCornerRightMode, formatLeadHeadwayParts, cabinHvacPalette, CLUSTER_LAYER_NAMES,
+    OverlayRenderer, paintSoftBackdrop, inspectClusterSlotConfig, resolveCornerRightMode, formatLeadHeadwayParts, cabinHvacPalette, CLUSTER_LAYER_NAMES,
     RIGHT_WIDGET_BASE, SPEED_BASE, TURN_CARD_BASE, ETA_PILL_BASE,
 } = require(path.join(APP_DIR, 'overlay_renderer'));
 const { ClusterRender } = require(VENDOR_FILES['./cluster_render_client']);
@@ -85,6 +85,19 @@ function inBox(x, y, box) {
 }
 
 (async () => {
+    await test('Soft backdrop fades to transparent edges and supports independent intensity', () => {
+        const cv = new Canvas(300, 180);
+        const alpha = (x, y) => cv.d[(y * cv.w + x) * 4 + 3];
+        paintSoftBackdrop(cv, 'soft', false);
+        const soft = alpha(150, 90);
+        assert(soft > 0 && alpha(0, 90) === 0 && alpha(150, 0) === 0);
+        paintSoftBackdrop(cv, 'strong', false);
+        assert(alpha(150, 90) > soft && alpha(1, 1) === 0);
+        paintSoftBackdrop(cv, 'standard', true);
+        assert(alpha(120, 90) > 0 && alpha(299, 90) === 0);
+        paintSoftBackdrop(cv, 'off', true);
+        assert.strictEqual(alpha(120, 90), 0);
+    });
     /* 1. ES2017 / Node 8.16.2 Syntax & Font Charset Check */
     await test('Node 8.16.2 (ES2017) syntax & baked font ASCII+degree check', () => {
         const files = fs.readdirSync(APP_DIR).filter((f) => f.endsWith('.js'));
@@ -3295,7 +3308,7 @@ function inBox(x, y, box) {
         assert.strictEqual(appSpec.id, 'id7_cockpit_plus');
         assert.strictEqual(appSpec.title, 'Cockpit+');
         assert.strictEqual(appSpec.loggingId, 'OA7C');
-        assert.strictEqual(appSpec.version, '0.9.30');
+        assert.strictEqual(appSpec.version, '0.9.31');
         assert.strictEqual(appSpec.requires && appSpec.requires['cluster-render'], '2.9.11');
         assert.strictEqual(appSpec.requires && appSpec.requires['waze-on-cluster'], '2.9.7');
         assert.strictEqual(appSpec.requires && appSpec.requires['cockpit-fullview'], '1.1.0');
