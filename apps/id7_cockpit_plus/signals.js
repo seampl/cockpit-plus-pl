@@ -3542,7 +3542,7 @@ class SignalHub {
             bcAvgSpeedKmh: l.bcAvgSpeedKmh !== undefined ? l.bcAvgSpeedKmh : null,
             probeRemainingSec,
             probeSavedPath: this.probe.savedPath,
-            driveMode: l.driveMode || 'comfort',
+            driveMode: l.driveMode || null,
             ambientC: l.ambientC !== undefined ? l.ambientC : null,
             cabinTempC: l.cabinTempC !== undefined ? l.cabinTempC : null,
             cabinHvacMode: resolveHvacMode(this.hvacState, l.cabinTempC),
