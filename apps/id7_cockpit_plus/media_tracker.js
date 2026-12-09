@@ -1254,7 +1254,9 @@ class MediaTracker {
             }
             this._hmiProgAdvCount = 0;
             this.trackSinceMs = now;
-            this._markTrackChanged();
+            const sameRecentHmi = !prev && this.hmiMeta && this.hmiMeta.title === parsed.title &&
+                this.hmiMeta.artist === parsed.artist && now >= this._hmiMetaAt && now - this._hmiMetaAt <= 1200;
+            if (!sameRecentHmi) this._markTrackChanged();
         } else if (!this.trackSinceMs) {
             this.trackSinceMs = now;
         }
