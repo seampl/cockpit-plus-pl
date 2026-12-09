@@ -85,6 +85,25 @@ function inBox(x, y, box) {
 }
 
 (async () => {
+    await test('Cockpit+ shares requested fresh temperatures and stops sharing when engine is off', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cockpit-info-'));
+        const now = Date.now();
+        const hub = new SignalHub({ settings: { get: k => k === 'demo' ? 'off' : true } }, { ipcDir: dir });
+        try {
+            hub.uds.available = true;
+            Object.assign(hub.live, { rpm: 800, rpmT: now, iatC: 28, iatT: now, gearboxOilEgsC: 81, gearboxOilEgsT: now - 21000, oilTempC: 95, oilTempT: now });
+            fs.writeFileSync(path.join(dir, 'wanted.json'), JSON.stringify({ t: now, values: ['iat', 'gearbox', 'oil'] }));
+            hub._shareClusterInfo(now);
+            const file = path.join(dir, 'id7_cockpit_plus.json');
+            const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+            assert.deepStrictEqual(data.values, { oil: { c: 95 }, iat: { c: 28 } });
+            assert.deepStrictEqual(data.claims, ['gearbox', 'iat']);
+            hub.live.rpm = 0;
+            hub._shareClusterInfo(now + 100);
+            assert(!fs.existsSync(file));
+            assert.deepStrictEqual(hub._clusterInfoWanted, []);
+        } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    });
     await test('Soft backdrop fades to transparent edges and supports independent intensity', () => {
         const cv = new Canvas(300, 180);
         const alpha = (x, y) => cv.d[(y * cv.w + x) * 4 + 3];
@@ -3308,7 +3327,7 @@ function inBox(x, y, box) {
         assert.strictEqual(appSpec.id, 'id7_cockpit_plus');
         assert.strictEqual(appSpec.title, 'Cockpit+');
         assert.strictEqual(appSpec.loggingId, 'OA7C');
-        assert.strictEqual(appSpec.version, '0.9.31');
+        assert.strictEqual(appSpec.version, '0.9.32');
         assert.strictEqual(appSpec.requires && appSpec.requires['cluster-render'], '2.9.11');
         assert.strictEqual(appSpec.requires && appSpec.requires['waze-on-cluster'], '2.9.7');
         assert.strictEqual(appSpec.requires && appSpec.requires['cockpit-fullview'], '1.1.0');
