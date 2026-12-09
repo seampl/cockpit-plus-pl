@@ -1352,7 +1352,7 @@ class OverlayRenderer {
         const clusterTurnCardEnabled = s.clusterTurnCard !== false && layoutState.widgets.guidance_turn_card.enabled !== false;
         const clusterEtaEnabled = s.clusterEtaPill !== false && layoutState.widgets.eta_pill.enabled !== false;
         const speedScale = scaleFactorOf(s.speedScale);
-        const speedFontStyle = (s.speedFontStyle === 'oem' || s.speedFontStyle === 'num') ? 'oem' : 'sport';
+        const speedFontStyle = (s.speedFontStyle && s.speedFontStyle !== 'oem' && s.speedFontStyle !== 'num') ? 'sport' : 'oem';
         const showMediaBackdrop = s.mediaBackdrop !== false;
         const turnCardScale = scaleFactorOf(s.turnCardScale);
         const turnCardAlign = (s.turnCardAlign === 'center' || s.turnCardAlign === 'left') ? s.turnCardAlign : 'auto_fit';
