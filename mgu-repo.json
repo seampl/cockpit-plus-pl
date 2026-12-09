@@ -14,12 +14,12 @@
       "id": "id7_cockpit_plus",
       "kind": "app",
       "title": "Cockpit+",
-      "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Version 0.9.29 adds configurable total mileage font size, dynamic trip mode labels (Since Start / Individual / Refuel / Charge / Ex Factory) from head-unit ResetLogic, flicker-free BC widget switching, and multi-source Media widget support for CarPlay, Android Auto, Bluetooth, USB, and FM/DAB Radio.",
-      "version": "0.9.29",
+      "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Version 0.9.30 adds configurable total mileage font size, dynamic trip mode labels (Since Start / Individual / Refuel / Charge / Ex Factory) from head-unit ResetLogic, flicker-free BC widget switching, and multi-source Media widget support for CarPlay, Android Auto, Bluetooth, USB, and FM/DAB Radio.",
+      "version": "0.9.30",
       "mguHmi": ["ID7"],
       "path": "apps/id7_cockpit_plus",
       "requires": {
-        "cluster-render": "2.9.10",
+        "cluster-render": "2.9.11",
         "waze-on-cluster": "2.9.7",
         "cockpit-fullview": "1.1.0"
       },
@@ -32,7 +32,7 @@
       "texts": {
         "pl": {
           "title": "Cockpit+",
-          "description": "Cockpit+ dla BMW iDrive 7 oferuje nawigację FullView, konfigurowalne widżety zestawu wskaźników i HUD. Wersja 0.9.29 dodaje wybór większej czcionki przebiegu całkowitego, dynamiczną etykietę trybu podróży (Od początku jazdy / Wybrany moment / Tankowanie / Od ładowania / Od fabryki), przełączanie kart BC bez migotania oraz obsługę wielu źródeł w widżecie Media (CarPlay, Android Auto, Bluetooth, USB i Radio FM/DAB)."
+          "description": "Cockpit+ dla BMW iDrive 7 oferuje nawigację FullView, konfigurowalne widżety zestawu wskaźników i HUD. Wersja 0.9.30 dodaje wybór większej czcionki przebiegu całkowitego, dynamiczną etykietę trybu podróży (Od początku jazdy / Wybrany moment / Tankowanie / Od ładowania / Od fabryki), przełączanie kart BC bez migotania oraz obsługę wielu źródeł w widżecie Media (CarPlay, Android Auto, Bluetooth, USB i Radio FM/DAB)."
         }
       }
     }
