@@ -427,8 +427,9 @@ function testFullviewUpstreamPatcherAndExtraCatalog() {
   assert.ok(/^\s*hosted_vpp_scale\s*=\s*0\s*$/m.test(fs.readFileSync(path.join(wocDir, 'waze-on-cluster.conf'), 'utf8')));
   assert.ok(/^\s*always_packed\s*=\s*0\s*$/m.test(fs.readFileSync(path.join(wocDir, 'waze-on-cluster.conf'), 'utf8')));
   const qualityConfig = fs.readFileSync(path.join(wocDir, 'waze-on-cluster.conf'), 'utf8');
+  const quality = Object.fromEntries(qualityConfig.split('\n').filter(l => l.includes('=') && !l.trim().startsWith('#')).map(l => l.split('=').map(s => s.trim())));
   for (const [k,v] of Object.entries({ pan_blocks: 0, tex_level_bits: 0, dirty_threshold: 4, dirty_settle_ms: 250, target_fps: 24, picture_fps: 24 })) {
-    assert(qualityConfig.split('\n').some(line => line.split('#')[0].replace(/\s/g, '') === k + '=' + v), k);
+    assert.strictEqual(quality[k], String(v), k);
   }
   assert.ok(fs.readFileSync(path.join(wocDir, 'patch', 'patchd.js'), 'utf8').includes('cockpitFullviewResArgs'));
   assert.ok(fs.readFileSync(path.join(wocDir, 'patch', 'patchd.js'), 'utf8').includes('cockpitMigrateKeepArgs'));
