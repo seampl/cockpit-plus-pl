@@ -1623,6 +1623,66 @@ function decodeResetLogicTripMode(v, live) {
     return null;
 }
 
+class TurboCooldown {
+    constructor() {
+        this.last = null;
+        this.pending = 0;
+        this.left = 0;
+        this.okUntil = 0;
+        this.previous = null;
+        this.state = null;
+    }
+
+    feed(now, d) {
+        const elapsed = this.last === null ? 0 : (now - this.last) / 1000;
+        this.last = now;
+        const rpm = d.rpm;
+        if (!Number.isFinite(rpm) || rpm < 350) {
+            this.previous = null;
+            this.okUntil = 0;
+            this.state = null;
+            return null;
+        }
+        const b = d.boostBar, tq = d.torqueNm, p = d.pedalPct;
+        const hasLoad = [b, tq, p].some(Number.isFinite);
+        const severe = b >= 0.8 || (tq >= 400 && rpm >= 1500) ||
+            (p >= 75 && rpm >= 2500) ||
+            (rpm >= 4500 && (!hasLoad || tq >= 180 || p >= 30));
+        const moderate = b >= 0.45 || (tq >= 280 && rpm >= 2000) || (p >= 40 && rpm >= 3500);
+        const gentle = hasLoad && rpm < 3000 &&
+            (!Number.isFinite(b) || b <= 0.2) &&
+            (!Number.isFinite(tq) || tq <= 180) &&
+            (!Number.isFinite(p) || p <= 25);
+        const hot = d.oilTempC >= 118 || d.coolantTempC >= 108;
+        const mode = severe ? 'hard' : moderate ? 'medium' : gentle ? 'cool' : 'hold';
+        const dt = elapsed > 0 && elapsed <= 2 && this.previous === mode ? elapsed : 0;
+        this.previous = mode;
+        if (severe || moderate) {
+            const gain = dt * (severe ? 3 : 0.75) * (hot ? 1.35 : 1);
+            this.okUntil = 0;
+            if (this.left > 0) this.left = Math.min(180, this.left + gain);
+            else {
+                this.pending = Math.min(180, this.pending + gain);
+                if (this.pending >= 8) {
+                    this.left = Math.min(180, 25 + this.pending);
+                    this.pending = 0;
+                }
+            }
+        } else if (gentle) {
+            const loss = dt * (hot ? 0.65 : 1);
+            this.pending = Math.max(0, this.pending - loss);
+            if (this.left > 0) {
+                this.left = Math.max(0, this.left - loss);
+                if (this.left === 0) this.okUntil = now + 5000;
+            }
+        }
+        this.state = this.left > 0
+            ? { mode: mode === 'cool' ? 'cooling' : 'hold', seconds: Math.ceil(this.left) }
+            : (now < this.okUntil && gentle ? { mode: 'ok', seconds: 0 } : null);
+        return this.state;
+    }
+}
+
 class SignalHub {
     constructor(ctx, opts) {
         this.ctx = ctx;
@@ -1680,6 +1740,7 @@ class SignalHub {
         this._probeStepFn = null;
         this._lastWantedWrite = 0;
         this._clusterInfoWanted = [];
+        this.turboCooldown = new TurboCooldown();
         this._clusterInfoFile = path.join(this.ipcDir, 'id7_cockpit_plus.json');
     }
 
@@ -1846,6 +1907,7 @@ class SignalHub {
             statusActualValueTorque2: (v) => {
                 if (v && typeof v.actualValueTorqueCrankshaft === 'number' && v.actualValueTorqueCrankshaft < 4095) {
                     this.live.torqueNm = v.actualValueTorqueCrankshaft * 0.5 - 1023.5;
+                    this.live.torqueT = Date.now();
                 }
             },
         });
@@ -2285,6 +2347,7 @@ class SignalHub {
                 }
                 if (p !== null && p >= -2 && p <= 102) {
                     this.live.pedalPct = Math.max(0, Math.min(100, p));
+                    this.live.pedalT = Date.now();
                     if (this.live.pedalPct > 8 && (this.live.gLong || 0) >= 0.01 &&
                         this.live.rawBraking !== null && this.live.rawBraking !== 3) {
                         this.live.brakeRestVal = this.live.rawBraking;
@@ -2732,15 +2795,29 @@ class SignalHub {
         this._clusterInfoFileOwned = false;
     }
 
+    _updateTurbo(now) {
+        const l = this.live;
+        const fresh = (v, t, age) => Number.isFinite(v) && Number.isFinite(t) && now >= t && now - t < age ? v : null;
+        return this.turboCooldown.feed(now, {
+            rpm: this._clusterInfoRunning(now) ? fresh(l.rpm, l.rpmT, 3000) : null,
+            boostBar: fresh(l.boostBar, l.boostT, 3000),
+            torqueNm: fresh(l.torqueNm, l.torqueT, 3000),
+            pedalPct: fresh(l.pedalPct, l.pedalT, 3000),
+            oilTempC: fresh(l.oilTempC, l.oilTempT, 10000),
+            coolantTempC: fresh(l.coolantTempC, l.coolantTempT, 10000)
+        });
+    }
+
     _shareClusterInfo(now) {
-        if (!this._clusterInfoRunning(now) || !this.uds.available) { this._clearClusterInfo(); return; }
+        const turbo = this._updateTurbo(now);
+        if (!this._clusterInfoRunning(now)) { this._clearClusterInfo(); return; }
         let req;
         try { req = JSON.parse(fs.readFileSync(path.join(this.ipcDir, 'wanted.json'), 'utf8')); }
         catch (e) { this._clearClusterInfo(); return; }
         if (!req || !Number.isFinite(req.t) || now < req.t || now - req.t >= IPC_STALE_MS || !Array.isArray(req.values)) {
             this._clearClusterInfo(); return;
         }
-        const wanted = ['oil', 'coolant', 'gearbox', 'iat'].filter(k => req.values.indexOf(k) >= 0);
+        const wanted = ['oil', 'coolant', 'gearbox', 'iat', 'turbo'].filter(k => req.values.indexOf(k) >= 0);
         if (!wanted.length) { this._clearClusterInfo(); return; }
         this._clusterInfoWanted = wanted;
         const l = this.live, values = {};
@@ -2752,9 +2829,14 @@ class SignalHub {
         put('gearbox', l.gearboxOilEgsC, l.gearboxOilEgsT, 20000);
         if (!values.gearbox && (this._bdsGbxMoved || l.gearboxOilEgsC === undefined)) put('gearbox', l.gearboxOilBdsC, l.gearboxOilBdsT, 10000);
         put('iat', l.iatC, l.iatT, 20000);
+        if (turbo && wanted.indexOf('turbo') >= 0) {
+            const seconds = turbo.seconds;
+            const text = turbo.mode === 'ok' ? 'OK' : Math.floor(seconds / 60) + ':' + ('0' + (seconds % 60)).slice(-2);
+            values.turbo = { text, label: 'TURBO', state: turbo.mode };
+        }
         const tmp = this._clusterInfoFile + '.' + process.pid + '.tmp';
         try {
-            fs.writeFileSync(tmp, JSON.stringify({ v: 1, t: now, app: 'Cockpit+', values, claims: wanted.filter(k => k === 'gearbox' || k === 'iat') }), { mode: 0o644 });
+            fs.writeFileSync(tmp, JSON.stringify({ v: 1, t: now, app: 'Cockpit+', values, claims: this.uds.available ? wanted.filter(k => k === 'gearbox' || k === 'iat') : [] }), { mode: 0o644 });
             fs.renameSync(tmp, this._clusterInfoFile);
             this._clusterInfoFileOwned = true;
         } catch (e) {
@@ -3519,7 +3601,7 @@ class SignalHub {
 }
 
 module.exports = {
-    SignalHub, GearGuess, FastKw, DemoGenerator, LeadVehicleTracker,
+    SignalHub, GearGuess, FastKw, DemoGenerator, LeadVehicleTracker, TurboCooldown,
     decodeStatusBattery2, decodeCabinTemp, decodeCallState,
     normalizeResetOption, decodeResetLogicTripMode,
     createHvacState, feedHvacClimate2, feedHvacClimateMaster, resolveHvacMode,
