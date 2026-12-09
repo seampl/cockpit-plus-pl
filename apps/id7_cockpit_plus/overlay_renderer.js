@@ -276,7 +276,7 @@ const MAP_ETA_PILL_BASE = { x: 364, y: 422, w: 360, h: 44 };
 const CLUSTER_LAYER_NAMES = ['below_speed', 'gear_d', 'brake_rail', 'corner_left', 'corner_right'];
 const PANEL_ALL_LAYERS = [
     'below_speed', 'gear_d', 'gear_badge', 'cabin_temp', 'brake_rail', 'corner_left', 'corner_right',
-    'hv_soc_gauge', 'right_widget', 'speed', 'guidance_turn_card', 'eta_pill',
+    'hv_soc_gauge', 'right_widget', 'speed', 'guidance_turn_card', 'eta_pill', 'speed_backdrop', 'right_backdrop',
 ];
 const MAP_LAYER_NAMES = ['map_speed', 'map_left', 'map_right'];
 const MAP_NAV_LAYER_NAMES = ['map_turn_card', 'map_eta_pill'];
@@ -530,6 +530,28 @@ function fitTextLine(cv, str, maxW, sizes, fontName) {
         cps.pop();
     }
     return { text: cps.join('').trim() + '...', size: minSz };
+}
+
+function paintSoftBackdrop(cv, level, isRight) {
+    cv.clear(COL.clear);
+    const alpha = { soft: 76, standard: 128, strong: 180 }[level] || 0;
+    if (!alpha) return;
+    const cx = cv.w * (isRight ? 0.41 : 0.5);
+    const cy = cv.h * 0.5;
+    const rx = cv.w * (isRight ? 0.41 : 0.5);
+    const ry = cv.h * 0.5;
+    const d = cv.d;
+    for (let y = 0; y < cv.h; y++) {
+        const ny = Math.abs((y + 0.5 - cy) / ry);
+        for (let x = 0; x < cv.w; x++) {
+            const nx = Math.abs((x + 0.5 - cx) / rx);
+            const r = Math.pow(nx * nx * nx + ny * ny * ny, 1 / 3);
+            const k = clamp((1 - r) / 0.55, 0, 1);
+            const a = Math.round(alpha * k * k * (3 - 2 * k));
+            const i = (y * cv.w + x) * 4;
+            if (a) d[i + 3] = a;
+        }
+    }
 }
 
 function paintRadialGlow(cv, cx, cy, radius, rgb, peakAlpha) {
@@ -1643,6 +1665,14 @@ class OverlayRenderer {
                 const spRect = resolveWidgetRect(layoutState, 'speed', spCustom ? SPEED_BASE : spScaledBase, cx + spNx, cy + spNy, {
                     minX: 140, maxX: 1780 - spScaledBase.w, minY: 40, maxY: 580 - spScaledBase.h,
                 });
+                const padX = 64, padY = 48;
+                const bx = Math.max(0, spRect.x - padX), by = Math.max(0, spRect.y - padY);
+                const backRect = {
+                    x: bx, y: by,
+                    w: Math.min(1920 - bx, spRect.w + 2 * padX),
+                    h: Math.min(720 - by, spRect.h + 2 * padY),
+                };
+                this._syncSoftBackdrop('speed_backdrop', backRect, fullviewMapLive ? (s.speedBackdrop || 'standard') : 'off', false);
                 const spdFmt = formatSpeed(t.speedKmh, units, s.speedDisplayOffset);
                 const spCfg = layoutState.widgets.speed || SPEED_BASE;
                 const showSpdUnit = spCfg.showUnit !== false;
@@ -1694,6 +1724,7 @@ class OverlayRenderer {
                     valStr: spdFmt.value,
                 };
             } else {
+                this._setVisible('speed_backdrop', false);
                 this._setVisible('speed', false);
                 this._setSpeedGpuVisible(false);
                 if (this._lastSpeedCtx) this._lastSpeedCtx.show = false;
@@ -1919,6 +1950,7 @@ class OverlayRenderer {
                     w: RIGHT_WIDGET_BASE.w,
                     h: RIGHT_WIDGET_BASE.h,
                 };
+                this._syncSoftBackdrop('right_backdrop', rwRect, fullviewMapLive && !shouldBlankHide ? (s.rightWidgetBackdrop || 'standard') : 'off', true);
                 const lRw = this._ensureOrLocal('right_widget', Object.assign({ target: 'panel', visible: !shouldBlankHide, z: 11 }, rwRect));
                 if (rightWidgetPage === 'charging') {
                     const hvVKey = (typeof t.hvVolts === 'number' && isFinite(t.hvVolts)) ? Math.round(t.hvVolts) : -1;
@@ -2007,6 +2039,7 @@ class OverlayRenderer {
                 this._setVisible('right_widget', true);
             } else {
                 this.mediaMarqueeActive = false;
+                this._setVisible('right_backdrop', false);
                 this._setVisible('right_widget', false);
                 if (rightWidgetPageChanged) {
                     // BLANK is an actual transparent frame. Clear both the local
@@ -2221,6 +2254,22 @@ class OverlayRenderer {
             this._setVisible('map_eta_pill', false);
         }
         this._syncMapHost(wantHostMode, s.mapBezelFeather || 'standard', false, panelAllowed && !isOuterOnlyMode, s.mapBezelFeatherCustomPx);
+    }
+
+    _syncSoftBackdrop(name, rect, level, isRight) {
+        if (['soft', 'standard', 'strong'].indexOf(level) === -1) {
+            this._setVisible(name, false);
+            return;
+        }
+        const l = this._ensureOrLocal(name, Object.assign({ target: 'panel', visible: false, z: 9, contend: false }, rect));
+        if (!l) return;
+        const key = level + '|' + rect.w + 'x' + rect.h;
+        if (l._renderedKey !== key || (this.cr && !l.prevBuf)) {
+            paintSoftBackdrop(l.cv, level, isRight);
+            l._renderedKey = key;
+            this._upload(name, true);
+        }
+        this._setVisible(name, true);
     }
 
     _ensureOrLocal(name, opts) {
@@ -3669,6 +3718,7 @@ class OverlayRenderer {
 
 module.exports = {
     OverlayRenderer,
+    paintSoftBackdrop,
     inspectClusterSlotConfig,
     changes,
     resolveCornerRightMode,
