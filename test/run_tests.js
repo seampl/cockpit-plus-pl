@@ -85,6 +85,17 @@ function inBox(x, y, box) {
 }
 
 (async () => {
+    await test('Drive mode label shows only known FES modes and fits the corner', () => {
+        const { driveModeBadge } = require(path.join(APP_DIR, 'overlay_renderer'));
+        assert.strictEqual(driveModeBadge(null), null);
+        assert.strictEqual(driveModeBadge('unknown'), null);
+        for (const [mode, label] of [['eco', 'ECO PRO'], ['comfort', 'COMFORT'], ['sport', 'SPORT']]) {
+            assert.strictEqual(driveModeBadge(mode).text, label);
+            const cv = new Canvas(116, 66);
+            OverlayRenderer.prototype._paintDriveMode(cv, mode);
+            assert(cv.d.some(v => v !== 0));
+        }
+    });
     await test('Turbo cooldown: load accumulation, gentle cooling, engine-off freeze, missing telemetry and transient OK', () => {
         const { TurboCooldown } = require(path.join(APP_DIR, 'signals.js'));
         const c = new TurboCooldown();
@@ -3361,7 +3372,7 @@ function inBox(x, y, box) {
         assert.strictEqual(appSpec.id, 'id7_cockpit_plus');
         assert.strictEqual(appSpec.title, 'Cockpit+');
         assert.strictEqual(appSpec.loggingId, 'OA7C');
-        assert.strictEqual(appSpec.version, '0.9.34');
+        assert.strictEqual(appSpec.version, '0.9.35');
         assert.strictEqual(appSpec.requires && appSpec.requires['cluster-render'], '2.9.11');
         assert.strictEqual(appSpec.requires && appSpec.requires['waze-on-cluster'], '2.9.8');
         assert.strictEqual(appSpec.requires && appSpec.requires['cockpit-fullview'], '1.1.0');
