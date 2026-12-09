@@ -1,8 +1,8 @@
 {
   "id": "id7_cockpit_plus",
   "title": "Cockpit+",
-  "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Automatically hides duplicate BMW maneuver guidance only while the FullView turn card is actually shown. Adjustable feathered backgrounds under speed and right-side widgets. Shares fresh temperatures with Cluster Info. Advisory turbo cooldown status for Cluster Info.",
-  "version": "0.9.33",
+  "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Automatically hides duplicate BMW maneuver guidance only while the FullView turn card is actually shown. Adjustable feathered backgrounds under speed and right-side widgets. Shares fresh temperatures with Cluster Info. Advisory turbo cooldown status for Cluster Info. Smooth four-edge widget backgrounds and higher quality map transport.",
+  "version": "0.9.34",
   "autostart": true,
   "license": "GPL-3.0-only",
   "vendor": "idrive7-cockpit-plus",
@@ -31,7 +31,7 @@
   ],
   "requires": {
     "cluster-render": "2.9.11",
-    "waze-on-cluster": "2.9.7",
+    "waze-on-cluster": "2.9.8",
     "cockpit-fullview": "1.1.0"
   },
   "signals": {
@@ -1637,8 +1637,8 @@
       "key": "etaPillPlate",
       "label": "Tło kapsuły ETA",
       "type": "choice",
-      "default": "glass_light",
-      "reset": 2,
+      "default": "none",
+      "reset": 3,
       "options": [
         [
           "glass_light",
