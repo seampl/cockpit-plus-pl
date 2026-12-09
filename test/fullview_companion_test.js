@@ -160,8 +160,8 @@ function testActivateNoOpWhenWazeAbsent() {
 
 function testAppRequiresAndSchema2Catalog() {
   const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'id7_cockpit_plus', 'app.json'), 'utf8'));
-  assert.strictEqual(appJson.version, '0.9.29');
-  assert.strictEqual(appJson.requires['cluster-render'], '2.9.10');
+  assert.strictEqual(appJson.version, '0.9.30');
+  assert.strictEqual(appJson.requires['cluster-render'], '2.9.11');
   assert.strictEqual(appJson.requires['waze-on-cluster'], '2.9.7');
   assert.strictEqual(appJson.requires['cockpit-fullview'], '1.1.0');
 
@@ -281,12 +281,19 @@ function testFullviewUpstreamPatcherAndExtraCatalog() {
     '    }',
     '    set_opacity();'
   ].join('\n'), 'utf8');
+  fs.writeFileSync(path.join(crDir, 'src', 'slots.h'), '    void follow(int64_t now_ms);\n        bool wanted = false, contend = false, guide_hold = true;\n');
+  fs.writeFileSync(path.join(crDir, 'src', 'slots.cpp'), '        const int lead = index(specs_[i].follows);\n        const bool declined = lead >= 0 && !t_[lead].guide_hold;\n');
   fs.writeFileSync(path.join(crDir, 'src', 'compositor.h'), [
+    '    VideoEdge edge;',
+    '};',
     '    int edge_fx_[2] = {0, 0};   /* kEdgeAtlasFragmentShader, kEdgeBlockFragmentShader; 0: no edges */',
     '    bool edge_tried_ = false;',
     '    bool edge_effects();'
   ].join('\n'), 'utf8');
   fs.writeFileSync(path.join(crDir, 'src', 'compositor.cpp'), [
+    '    else',
+    '        held_into_.clear();',
+    '    for (size_t ti = 0; ti < targets_.size(); ti++) {',
     '    for (int fx : edge_fx_)',
     '        if (fx) gpu_->drop_effect(fx);',
     '    return edge_fx_[0] != 0;',
@@ -370,7 +377,9 @@ function testFullviewUpstreamPatcherAndExtraCatalog() {
   );
 
   const res = patchIdriveApps(idriveRoot);
-  assert.strictEqual(res.clusterRenderVersion, '2.9.10');
+  assert.strictEqual(res.clusterRenderVersion, '2.9.11');
+  assert.ok(fs.readFileSync(path.join(crDir, 'src', 'compositor.cpp'), 'utf8').includes('slots_->hosted_guide(from, lh.into)'));
+  assert.ok(fs.readFileSync(path.join(crDir, 'src', 'server.cpp'), 'utf8').includes('h.guide_ref = it->second'));
   assert.strictEqual(res.wazeOnClusterVersion, '2.9.7');
   assert.strictEqual(res.robertnWazeAppVersion, '0.6.18');
   assert.strictEqual(fs.readFileSync(path.join(crDir, 'kit', 'yuv_atlas.cpp'), 'utf8'), origAtlas, 'kit/yuv_atlas.cpp must stay untouched for upstream TraceGpu shader hash parity');

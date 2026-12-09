@@ -862,6 +862,7 @@ class OverlayRenderer {
         this._iceChgState = {};
         this._backdropCache = null;
         this.hostConfigKey = '';
+        this._guideCardRef = 0;
         this.userMapMode = 'fullview_dials';
         this.hostModeActive = 'native';
         this.crHostLayers = false;
@@ -956,7 +957,7 @@ class OverlayRenderer {
         this.bezelMaskMode = maskModeNum === 1 ? 'dials' : (maskModeNum === 2 ? 'center' : (maskModeNum === 3 ? 'standby' : 'off'));
         if (!this.cr) return;
 
-        const key = effectiveMode + '|' + maskModeNum + '|' + featherPx + '|' + (this.crHostMask ? '1' : '0');
+        const key = effectiveMode + '|' + maskModeNum + '|' + featherPx + '|' + (this.crHostMask ? '1' : '0') + '|' + (wantsHost ? this._guideCardRef : 0);
         if (key === this.hostConfigKey) return;
         this.hostConfigKey = key;
 
@@ -965,6 +966,7 @@ class OverlayRenderer {
                 const hostOpts = maskModeNum > 0
                     ? Object.assign(this._fullviewHostRect(), { mask_mode: maskModeNum, mask_feather: featherPx })
                     : this._fullviewHostRect();
+                hostOpts.guide_ref = this._guideCardRef || 0;
                 this.cr.host('panel', hostOpts);
             }
         } else if (typeof this.cr.unhost === 'function') {
@@ -1562,6 +1564,7 @@ class OverlayRenderer {
         const showNativeMapTurnCard = Boolean(allowNativeMapNav && clusterTurnCardEnabled && turnCardGuide);
         const showNativeMapEtaPill = Boolean(allowNativeMapNav && clusterEtaEnabled && clusterEtaObj);
         const showClusterTurnCard = Boolean(showPanelTurnCard || showNativeMapTurnCard);
+        this._guideCardRef = 0;
         const showClusterEtaPill = Boolean(showPanelEtaPill || showNativeMapEtaPill);
         const showHudMain = Boolean(
             showHud && (
@@ -1721,6 +1724,7 @@ class OverlayRenderer {
                 }
                 this._setVisible('guidance_turn_card', true);
                 this._upload('guidance_turn_card');
+                if (s.autoBmwGuide !== false && wazeOn && lTc) this._guideCardRef = lTc.ref;
             } else {
                 this._setVisible('guidance_turn_card', false);
             }
@@ -2216,6 +2220,7 @@ class OverlayRenderer {
         } else {
             this._setVisible('map_eta_pill', false);
         }
+        this._syncMapHost(wantHostMode, s.mapBezelFeather || 'standard', false, panelAllowed && !isOuterOnlyMode, s.mapBezelFeatherCustomPx);
     }
 
     _ensureOrLocal(name, opts) {

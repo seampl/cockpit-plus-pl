@@ -734,6 +734,7 @@ class ClusterRender extends EventEmitter {
         m.w = opts.w;
         m.h = opts.h;
         m.shown = flag(opts.shown !== false);
+        if (opts.guide_ref !== undefined) m.guide_ref = opts.guide_ref;
         /* the part: all four with src_w and src_h, else none (all of it), as the C++ client */
         if (opts.src_w && opts.src_h) {
             m.src_x = opts.src_x || 0;

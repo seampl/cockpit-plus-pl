@@ -16,7 +16,7 @@ const path = require('path');
 // Published package versions stay in Cockpit+'s own upgrade stream. The source
 // trees below are fetched from Robert's upstream commit and repackaged here.
 const COCKPIT_PACKAGE_VERSIONS = {
-  clusterRender: '2.9.10',
+  clusterRender: '2.9.11',
   wazeOnCluster: '2.9.7',
   robertnWazeApp: '0.6.18'
 };
@@ -745,6 +745,71 @@ function patchNativeMapZoom(wocDir) {
   }
 }
 
+function patchHostedGuide(crDir) {
+  function edit(name, pairs) {
+    const file = path.join(crDir, 'src', name);
+    let text = fs.readFileSync(file, 'utf8');
+    for (const pair of pairs) text = replaceExactOrThrow(text, pair[0], pair[1], name);
+    fs.writeFileSync(file, text, 'utf8');
+  }
+  edit('compositor.h', [
+    ['    VideoEdge edge;\n};', '    VideoEdge edge;\n    uint32_t guide_ref = 0;\n};']
+  ]);
+  edit('server.cpp', [
+    ['    h.edge.blur = (uint32_t)ev[4];', [
+      '    h.edge.blur = (uint32_t)ev[4];',
+      '    double guide_ref = 0;',
+      '    if (!num(j, "guide_ref", 0, 4294967295.0, &guide_ref, &err)) { refuse(err); return; }',
+      '    if (from_layers && guide_ref > 0) {',
+      '        auto it = c.refs.find((uint32_t)guide_ref);',
+      '        if (it != c.refs.end()) h.guide_ref = it->second;',
+      '    }'
+    ].join('\n')]
+  ]);
+  edit('slots.h', [
+    ['    void follow(int64_t now_ms);', '    void follow(int64_t now_ms);\n    void hosted_guide(int target, int into) { t_[target].guide_host = into; }'],
+    ['        bool wanted = false, contend = false, guide_hold = true;', '        bool wanted = false, contend = false, guide_hold = true;\n        int guide_host = -1;']
+  ]);
+  edit('slots.cpp', [
+    ['        const int lead = index(specs_[i].follows);\n        const bool declined = lead >= 0 && !t_[lead].guide_hold;', [
+      '        int lead = index(specs_[i].follows);',
+      '        const bool hosted = lead >= 0 && t_[lead].guide_host >= 0;',
+      '        if (hosted) lead = t_[lead].guide_host;',
+      '        const bool declined = !hosted && lead >= 0 && !t_[lead].guide_hold;'
+    ].join('\n')]
+  ]);
+  edit('compositor.cpp', [
+    ['    else\n        held_into_.clear();\n    for (size_t ti = 0; ti < targets_.size(); ti++) {', [
+      '    else',
+      '        held_into_.clear();',
+      '    for (size_t ti = 0; ti < targets_.size(); ti++) slots_->hosted_guide((int)ti, -1);',
+      '    for (const auto &kv : layer_hosts_) {',
+      '        const LayerHost &lh = kv.second;',
+      '        const int from = kv.first.first;',
+      '        if (!lh.live || !lh.host.shown || !lh.host.guide_ref ||',
+      '            slots_->targets()[from].name != "map" || slots_->targets()[lh.into].name != "panel") continue;',
+      '        const auto card = layers_.find(lh.host.guide_ref);',
+      '        if (card == layers_.end() || card->second.owner != lh.owner) continue;',
+      '        const auto &drawn = targets_[lh.into].arr.drawn;',
+      '        const Layer &c = *card->second.layer;',
+      '        if (c.target() != lh.into || c.layer_kind() != LayerKind::Image || !c.on_display() ||',
+      '            !c.params.visible || !c.ready(now_ms) ||',
+      '            std::find(drawn.begin(), drawn.end(), card->first) == drawn.end()) continue;',
+      '        for (const auto &id : drawn) {',
+      '            const Entry &e = layers_.at(id);',
+      '            const Layer &l = *e.layer;',
+      '            if (e.owner != lh.owner && l.layer_kind() == LayerKind::Video && l.params.hosted == "map" &&',
+      '                l.params.visible && l.on_display() && l.ready(now_ms)) {',
+      '                slots_->hosted_guide(from, lh.into);',
+      '                break;',
+      '            }',
+      '        }',
+      '    }',
+      '    for (size_t ti = 0; ti < targets_.size(); ti++) {'
+    ].join('\n')]
+  ]);
+}
+
 function patchIdriveApps(rootDir) {
   const crDir = path.join(rootDir, 'native', 'cluster-render');
   const wocDir = path.join(rootDir, 'native', 'waze-on-cluster');
@@ -754,6 +819,7 @@ function patchIdriveApps(rootDir) {
   patchMapGeometry(crDir);
   // 1b. Embed alpha-cutout dial/bezel mask + discard directly in video shaders so KOMBI4 dials stay 100% intact
   patchHostVideoMask(crDir);
+  patchHostedGuide(crDir);
 
   // 2. Bump cluster-render SemVer cleanly (> 2.0.29 forks) & ensure uninstallable in MGU Store
   const crCompPath = path.join(crDir, 'component.json');

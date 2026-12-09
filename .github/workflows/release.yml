@@ -8,6 +8,10 @@ on:
         required: false
         default: ""
   push:
+    branches:
+      - main
+    paths:
+      - 'apps/id7_cockpit_plus/app.json'
     tags:
       - "v*"
       - "id7_cockpit_plus@*"

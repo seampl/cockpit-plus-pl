@@ -1,8 +1,8 @@
 {
   "id": "id7_cockpit_plus",
   "title": "Cockpit+",
-  "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Version 0.9.29 adds configurable total mileage font size, dynamic trip mode labels (Since Start / Individual / Refuel / Charge / Ex Factory) from head-unit ResetLogic, flicker-free BC widget switching, and multi-source Media widget support for CarPlay, Android Auto, Bluetooth, USB, and FM/DAB Radio.",
-  "version": "0.9.29",
+  "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Automatically hides duplicate BMW maneuver guidance only while the FullView turn card is actually shown.",
+  "version": "0.9.30",
   "autostart": true,
   "license": "GPL-3.0-only",
   "vendor": "idrive7-cockpit-plus",
@@ -30,7 +30,7 @@
     "ID7"
   ],
   "requires": {
-    "cluster-render": "2.9.10",
+    "cluster-render": "2.9.11",
     "waze-on-cluster": "2.9.7",
     "cockpit-fullview": "1.1.0"
   },
@@ -447,6 +447,7 @@
         "mapBezelFeather",
         "mapBezelFeatherCustomPx",
         "clusterTurnCard",
+        "autoBmwGuide",
         "turnCardTriggerM",
         "turnCardAlign",
         "turnCardScale",
@@ -1449,6 +1450,12 @@
     {
       "key": "clusterTurnCard",
       "label": "Karta manewru u góry (miejsce 5AU)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "autoBmwGuide",
+      "label": "Automatycznie ukrywaj powieloną kartę BMW (FullView)",
       "type": "bool",
       "default": true
     },
