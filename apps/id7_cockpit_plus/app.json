@@ -1,8 +1,8 @@
 {
   "id": "id7_cockpit_plus",
   "title": "Cockpit+",
-  "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Automatically hides duplicate BMW maneuver guidance only while the FullView turn card is actually shown.",
-  "version": "0.9.30",
+  "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Automatically hides duplicate BMW maneuver guidance only while the FullView turn card is actually shown. Adjustable feathered backgrounds under speed and right-side widgets.",
+  "version": "0.9.31",
   "autostart": true,
   "license": "GPL-3.0-only",
   "vendor": "idrive7-cockpit-plus",
@@ -416,6 +416,7 @@
         "mediaBackdrop",
         "widgetTrip",
         "rightWidgetTextOutline",
+        "rightWidgetBackdrop",
         "odoFontSize",
         "widgetTpms",
         [
@@ -461,6 +462,7 @@
         "speedFontStyle",
         "speedScale",
         "speedPlate",
+        "speedBackdrop",
         [
           "button",
           "BTN_NAV_TO_POS",
@@ -672,6 +674,30 @@
       "label": "Delikatny czarny obrys tekstu prawego widżetu",
       "type": "bool",
       "default": true
+    },
+    {
+      "key": "rightWidgetBackdrop",
+      "label": "Rozmyte tło prawego widżetu",
+      "type": "choice",
+      "default": "standard",
+      "options": [
+        [
+          "off",
+          "Wyłączone"
+        ],
+        [
+          "soft",
+          "Delikatne"
+        ],
+        [
+          "standard",
+          "Standardowe"
+        ],
+        [
+          "strong",
+          "Mocne"
+        ]
+      ]
     },
     {
       "key": "odoFontSize",
@@ -1770,6 +1796,30 @@
         [
           "outline_only",
           "Tylko cienki obrys"
+        ]
+      ]
+    },
+    {
+      "key": "speedBackdrop",
+      "label": "Rozmyte tło prędkościomierza",
+      "type": "choice",
+      "default": "standard",
+      "options": [
+        [
+          "off",
+          "Wyłączone"
+        ],
+        [
+          "soft",
+          "Delikatne"
+        ],
+        [
+          "standard",
+          "Standardowe"
+        ],
+        [
+          "strong",
+          "Mocne"
         ]
       ]
     },
