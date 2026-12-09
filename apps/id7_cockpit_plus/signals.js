@@ -1679,6 +1679,8 @@ class SignalHub {
         this._pollNowFn = null;
         this._probeStepFn = null;
         this._lastWantedWrite = 0;
+        this._clusterInfoWanted = [];
+        this._clusterInfoFile = path.join(this.ipcDir, 'id7_cockpit_plus.json');
     }
 
     start() {
@@ -1713,6 +1715,8 @@ class SignalHub {
                 const val = sc('rpm', v && v.actualValueRPMEngineCrankshaft);
                 if (val !== null) {
                     this.live.rpm = val;
+                    this.live.rpmT = Date.now();
+                    if (val < 250) { this.live.iatT = 0; this.live.gearboxOilEgsT = 0; this.live.gearboxOilBdsT = 0; }
                     markReal();
                     const g = this.guess.feed(val, this.live.speedKmh);
                     if (g !== null) this.live.guessedGear = g;
@@ -1722,8 +1726,8 @@ class SignalHub {
             statusEngineTemperature: (v) => {
                 const cool = sc('temp', v && v.temperatureEngineDrive);
                 const oil = sc('temp', v && v.temperatureEngineOilDrive);
-                if (cool !== null) { this.live.coolantTempC = cool; markReal(); }
-                if (oil !== null) { this.live.oilTempC = oil; markReal(); }
+                if (cool !== null) { this.live.coolantTempC = cool; this.live.coolantTempT = Date.now(); markReal(); }
+                if (oil !== null) { this.live.oilTempC = oil; this.live.oilTempT = Date.now(); markReal(); }
             },
             statusBattery2: (v) => {
                 if (v && typeof v === 'object' && typeof v.conditionBatteryChargingCondition === 'number') {
@@ -1951,6 +1955,7 @@ class SignalHub {
                         if (this._bdsGbxFirst === null) this._bdsGbxFirst = rawGbx;
                         else if (rawGbx !== this._bdsGbxFirst) this._bdsGbxMoved = true;
                         this.live.gearboxOilBdsC = bdsC;
+                        this.live.gearboxOilBdsT = Date.now();
                         const egsFresh = this.live.gearboxOilEgsT && (Date.now() - this.live.gearboxOilEgsT < 20000);
                         if (!egsFresh && (this._bdsGbxMoved || this._egsFails >= 3 || this.live.gearboxOilEgsC === undefined)) {
                             this.live.gearboxOilC = bdsC;
@@ -2713,8 +2718,54 @@ class SignalHub {
         this._recomputeTpms();
     }
 
+    _clusterInfoRunning(now) {
+        const l = this.live;
+        return !this.stopped && !this.opts.noDiag && !l.carLocked && !this.isDemoActive() &&
+            (!this.ctx.settings || this.ctx.settings.get('enabled') !== false) &&
+            l.rpm >= 350 && Number.isFinite(l.rpmT) && now >= l.rpmT && now - l.rpmT < 10000;
+    }
+
+    _clearClusterInfo() {
+        this._clusterInfoWanted = [];
+        if (!this._clusterInfoFileOwned) return;
+        try { fs.unlinkSync(this._clusterInfoFile); } catch (e) {}
+        this._clusterInfoFileOwned = false;
+    }
+
+    _shareClusterInfo(now) {
+        if (!this._clusterInfoRunning(now) || !this.uds.available) { this._clearClusterInfo(); return; }
+        let req;
+        try { req = JSON.parse(fs.readFileSync(path.join(this.ipcDir, 'wanted.json'), 'utf8')); }
+        catch (e) { this._clearClusterInfo(); return; }
+        if (!req || !Number.isFinite(req.t) || now < req.t || now - req.t >= IPC_STALE_MS || !Array.isArray(req.values)) {
+            this._clearClusterInfo(); return;
+        }
+        const wanted = ['oil', 'coolant', 'gearbox', 'iat'].filter(k => req.values.indexOf(k) >= 0);
+        if (!wanted.length) { this._clearClusterInfo(); return; }
+        this._clusterInfoWanted = wanted;
+        const l = this.live, values = {};
+        const put = (k, c, t, maxAge) => {
+            if (wanted.indexOf(k) >= 0 && Number.isFinite(c) && Number.isFinite(t) && t > 0 && now >= t && now - t < maxAge) values[k] = { c };
+        };
+        put('oil', l.oilTempC, l.oilTempT, 10000);
+        put('coolant', l.coolantTempC, l.coolantTempT, 10000);
+        put('gearbox', l.gearboxOilEgsC, l.gearboxOilEgsT, 20000);
+        if (!values.gearbox && (this._bdsGbxMoved || l.gearboxOilEgsC === undefined)) put('gearbox', l.gearboxOilBdsC, l.gearboxOilBdsT, 10000);
+        put('iat', l.iatC, l.iatT, 20000);
+        const tmp = this._clusterInfoFile + '.' + process.pid + '.tmp';
+        try {
+            fs.writeFileSync(tmp, JSON.stringify({ v: 1, t: now, app: 'Cockpit+', values, claims: wanted.filter(k => k === 'gearbox' || k === 'iat') }), { mode: 0o644 });
+            fs.renameSync(tmp, this._clusterInfoFile);
+            this._clusterInfoFileOwned = true;
+        } catch (e) {
+            try { fs.unlinkSync(tmp); } catch (ignored) {}
+            this._clearClusterInfo();
+        }
+    }
+
     _scanIpc() {
         const now = Date.now();
+        this._shareClusterInfo(now);
         // Cooperatively signal eDrive (/tmp/mgu-edrive-wanted.json) so if eDrive is installed & running,
         // it shares live HV kW & SoC into /dev/shm/cluster-info instead of both apps competing over UDS.
         const enabled = !this.ctx.settings || this.ctx.settings.get('enabled') !== false;
@@ -2731,7 +2782,7 @@ class SignalHub {
         let kw, soc, erange, frange, batt, brakeBar;
         for (let i = 0; i < names.length; i++) {
             const n = names[i];
-            if (!/\.json$/.test(n) || /^wanted/.test(n)) continue;
+            if (!/\.json$/.test(n) || /^wanted/.test(n) || n === 'id7_cockpit_plus.json') continue;
             try {
                 const j = JSON.parse(fs.readFileSync(path.join(this.ipcDir, n), 'utf8'));
                 if (!j || typeof j.t !== 'number' || now - j.t >= IPC_STALE_MS) continue;
@@ -3032,7 +3083,7 @@ class SignalHub {
                     }
                     if (!link.silent(dmeCfg.ecu || 18)) {
                         const iatVal = await this.readers.dme.value('iat', dmeCfg.iat || []);
-                        if (typeof iatVal === 'number') this.live.iatC = iatVal;
+                        if (typeof iatVal === 'number') { this.live.iatC = iatVal; this.live.iatT = Date.now(); }
                     }
                 }, false);
             } catch (e) {
@@ -3165,7 +3216,7 @@ class SignalHub {
                         }, false);
                     }
                 }
-                if (this._demand.gbxUds && slowTick % 2 === 0) {
+                if ((this._demand.gbxUds || (this._clusterInfoRunning(Date.now()) && this._clusterInfoWanted.indexOf('gearbox') >= 0)) && slowTick % 2 === 0) {
                     if (link.silent(egsCfg.ecu || 24) && slowTick % 24 === 2 && typeof link.wake === 'function') {
                         link.wake(egsCfg.ecu || 24);
                     }
@@ -3183,10 +3234,11 @@ class SignalHub {
                         }, false);
                     }
                 }
-                if (this._demand.iatUds && slowTick % 6 === 4 && !link.silent(dmeCfg.ecu || 18)) {
+                const shareIat = this._clusterInfoRunning(Date.now()) && this._clusterInfoWanted.indexOf('iat') >= 0;
+                if (((shareIat && slowTick % 2 === 1) || (!shareIat && this._demand.iatUds && slowTick % 6 === 4)) && !link.silent(dmeCfg.ecu || 18)) {
                     await exclusive(async () => {
                         const iatVal = await this.readers.dme.value('iat', dmeCfg.iat || []);
-                        if (typeof iatVal === 'number') this.live.iatC = iatVal;
+                        if (typeof iatVal === 'number') { this.live.iatC = iatVal; this.live.iatT = Date.now(); }
                     }, false);
                 }
             } catch (e) {
@@ -3438,6 +3490,7 @@ class SignalHub {
 
     stop() {
         this.stopped = true;
+        this._clearClusterInfo();
         if (this.probe.timer) {
             clearInterval(this.probe.timer);
             this.probe.timer = null;
