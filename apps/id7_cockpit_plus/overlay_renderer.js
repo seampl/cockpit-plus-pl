@@ -532,21 +532,31 @@ function fitTextLine(cv, str, maxW, sizes, fontName) {
     return { text: cps.join('').trim() + '...', size: minSz };
 }
 
+function rightBackdropRect(rect, page) {
+    const trip = page === 'trip' || page === 'fuel';
+    return {
+        x: rect.x + (trip ? 2 : 12),
+        y: rect.y + (trip ? 55 : 18),
+        w: Math.min(rect.w - 24, trip ? 390 : 410),
+        h: Math.min(rect.h - 36, trip ? 405 : 484),
+    };
+}
+
 function paintSoftBackdrop(cv, level, isRight) {
     cv.clear(COL.clear);
     const alpha = (isRight ? { soft: 100, standard: 156, strong: 195 } : { soft: 76, standard: 128, strong: 180 })[level] || 0;
     if (!alpha) return;
-    const cx = cv.w * (isRight ? 0.41 : 0.5);
+    const cx = cv.w * 0.5;
     const cy = cv.h * 0.5;
-    const rx = cv.w * (isRight ? 0.41 : 0.5);
+    const rx = cv.w * 0.5;
     const ry = cv.h * 0.5;
     const d = cv.d;
     for (let y = 0; y < cv.h; y++) {
         const ny = Math.abs((y + 0.5 - cy) / ry);
         for (let x = 0; x < cv.w; x++) {
             const nx = Math.abs((x + 0.5 - cx) / rx);
-            const r = Math.pow(nx * nx * nx + ny * ny * ny, 1 / 3);
-            let k = clamp((1 - r) / (isRight ? 0.38 : 0.55), 0, 1);
+            const r = isRight ? Math.pow(nx * nx * nx * nx + ny * ny * ny * ny, 0.25) : Math.pow(nx * nx * nx + ny * ny * ny, 1 / 3);
+            let k = clamp((1 - r) / (isRight ? 0.23 : 0.55), 0, 1);
             if (isRight) {
                 const edgeX = Math.min(x, cv.w - 1 - x) / Math.max(1, cv.w * 0.12);
                 const edgeY = Math.min(y, cv.h - 1 - y) / Math.max(1, cv.h * 0.15);
@@ -1679,7 +1689,7 @@ class OverlayRenderer {
                 const spRect = resolveWidgetRect(layoutState, 'speed', spCustom ? SPEED_BASE : spScaledBase, cx + spNx, cy + spNy, {
                     minX: 140, maxX: 1780 - spScaledBase.w, minY: 40, maxY: 580 - spScaledBase.h,
                 });
-                const padX = 64, padY = 48;
+                const padX = 18, padY = 30;
                 const bx = Math.max(0, spRect.x - padX), by = Math.max(0, spRect.y - padY);
                 const backRect = {
                     x: bx, y: by,
@@ -1964,12 +1974,7 @@ class OverlayRenderer {
                     w: RIGHT_WIDGET_BASE.w,
                     h: RIGHT_WIDGET_BASE.h,
                 };
-                const bx = Math.max(0, rwRect.x - 32), by = Math.max(0, rwRect.y - 36);
-                const backRect = {
-                    x: bx, y: by,
-                    w: Math.min(1920 - bx, rwRect.w + 64),
-                    h: Math.min(720 - by, rwRect.h + 72),
-                };
+                const backRect = rightBackdropRect(rwRect, rightWidgetPage);
                 this._syncSoftBackdrop('right_backdrop', backRect, fullviewMapLive && !shouldBlankHide ? (s.rightWidgetBackdrop || 'standard') : 'off', true);
                 const lRw = this._ensureOrLocal('right_widget', Object.assign({ target: 'panel', visible: !shouldBlankHide, z: 11 }, rwRect));
                 if (rightWidgetPage === 'charging') {
@@ -2762,8 +2767,8 @@ class OverlayRenderer {
         const dScale = isMi ? 0.621371 : 1;
 
         const ink = '#f0f1f2';
-        const secondary = '#abb0b6';
-        const quiet = '#858b92';
+        const secondary = '#eeeeee';
+        const quiet = '#d1d5db';
         const line = [225, 229, 234, 105];
         const odoKm = typeof t.odoKm === 'number' && isFinite(t.odoKm) ? t.odoKm : null;
         const odoText = odoKm === null ? '---' : Math.round(odoKm * dScale).toLocaleString('en-US').replace(/,/g, ' ') + dUnit;
@@ -2795,8 +2800,8 @@ class OverlayRenderer {
         draw(tr(tripModeLabelKey(t.tripMode)), midX, 252, 15, quiet, { font: 'label', align: 'center' });
         draw(tripText, midX, 298, 30, ink, { font: 'num', align: 'center' });
         cv.fillRect(leftX, 332, rightX - leftX, 1, line);
-        draw(tr('DRIVING TIME'), leftX, 386, 14, quiet, { font: 'label', align: 'left' });
-        draw(durationText, rightX, 386, 17, secondary, { font: 'num', align: 'right' });
+        draw(tr('DRIVING TIME'), leftX, 386, 17, quiet, { font: 'bold', align: 'left' });
+        draw(durationText, rightX, 386, 20, secondary, { font: 'num', align: 'right' });
     }
 
     /** Separate BC page for average and instantaneous fuel consumption. */
@@ -3748,6 +3753,7 @@ class OverlayRenderer {
 module.exports = {
     OverlayRenderer,
     paintSoftBackdrop,
+    rightBackdropRect,
     inspectClusterSlotConfig,
     changes,
     resolveCornerRightMode,
