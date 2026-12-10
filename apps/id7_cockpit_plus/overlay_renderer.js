@@ -63,7 +63,8 @@ const SPEED_GLYPH_CHARS = ['-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'
 
 function buildSpeedGlyphAtlas(fontFamily, pxSize) {
     const sz = clamp(Math.round(Number(pxSize) || 84), 32, 128);
-    const f = fontsMod.get(fontFamily, sz, '0123456789-');
+    const primary = fontsMod.get(fontFamily, sz, '0123456789-');
+    const f = fontFamily === 'speed_oem' && (!primary || !primary._vec) ? fontsMod.get('gear', sz, '0123456789-') : primary;
     if (!f) return null;
 
     const items = [];
@@ -159,7 +160,7 @@ function buildSpeedGlyphAtlas(fontFamily, pxSize) {
                         if (py < it.y || py >= it.y + it.h) continue;
                         const pRow = py * atlasW;
                         for (let dx = -2; dx <= 2; dx++) {
-                            if (dx * dx + dy * dy > 5) continue;
+                            if (dx * dx + dy * dy > 2) continue;
                             const px = gxOut + dx;
                             if (px < it.x || px >= it.x + it.w) continue;
                             const v = pixels[pRow + px];
@@ -473,12 +474,7 @@ function drawGearDisplayText(cv, str, x, y, size, color, opts, font) {
 
 function drawTextSubtleBlackOutline(cv, str, x, y, size, color, opts) {
     const o = Object.assign({ literal: true }, opts || {});
-    const edge = [0, 0, 0, 235];
-    const softEdge = [0, 0, 0, 145];
-    cv.text(str, x - 2, y, size, softEdge, o);
-    cv.text(str, x + 2, y, size, softEdge, o);
-    cv.text(str, x, y - 2, size, softEdge, o);
-    cv.text(str, x, y + 2, size, softEdge, o);
+    const edge = [0, 0, 0, 205];
     cv.text(str, x - 1, y, size, edge, o);
     cv.text(str, x + 1, y, size, edge, o);
     cv.text(str, x, y - 1, size, edge, o);
@@ -1696,7 +1692,7 @@ class OverlayRenderer {
                     w: Math.min(1920 - bx, spRect.w + 2 * padX),
                     h: Math.min(720 - by, spRect.h + 2 * padY),
                 };
-                this._syncSoftBackdrop('speed_backdrop', backRect, fullviewMapLive ? (s.speedBackdrop || 'standard') : 'off', false);
+                this._syncSoftBackdrop('speed_backdrop', backRect, fullviewMapLive ? (s.speedBackdrop || 'off') : 'off', false);
                 const spdFmt = formatSpeed(t.speedKmh, units, s.speedDisplayOffset);
                 const spCfg = layoutState.widgets.speed || SPEED_BASE;
                 const showSpdUnit = spCfg.showUnit !== false;
@@ -1975,7 +1971,7 @@ class OverlayRenderer {
                     h: RIGHT_WIDGET_BASE.h,
                 };
                 const backRect = rightBackdropRect(rwRect, rightWidgetPage);
-                this._syncSoftBackdrop('right_backdrop', backRect, fullviewMapLive && !shouldBlankHide ? (s.rightWidgetBackdrop || 'standard') : 'off', true);
+                this._syncSoftBackdrop('right_backdrop', backRect, fullviewMapLive && !shouldBlankHide ? (s.rightWidgetBackdrop || 'off') : 'off', true);
                 const lRw = this._ensureOrLocal('right_widget', Object.assign({ target: 'panel', visible: !shouldBlankHide, z: 11 }, rwRect));
                 if (rightWidgetPage === 'charging') {
                     const hvVKey = (typeof t.hvVolts === 'number' && isFinite(t.hvVolts)) ? Math.round(t.hvVolts) : -1;
@@ -2793,15 +2789,15 @@ class OverlayRenderer {
 
         // Keep the complete trip composition vertically centered in the 520px widget.
         draw(tr('TOTAL MILEAGE'), midX, odoLabelY, 15, quiet, { font: 'label', align: 'center' });
-        draw(odoFit.text, midX, odoY, odoFit.size, ink, { font: 'num', align: 'center' });
+        draw(odoFit.text, midX, odoY, odoFit.size, ink, { font: 'bold', align: 'center' });
         cv.fillRect(leftX, 218, rightX - leftX, 1, line);
 
         // Updates dynamically with ResetLogic activeResetLogic (Start of journey / Individual / Refuel / Charge / Long-term).
         draw(tr(tripModeLabelKey(t.tripMode)), midX, 252, 15, quiet, { font: 'label', align: 'center' });
-        draw(tripText, midX, 298, 30, ink, { font: 'num', align: 'center' });
+        draw(tripText, midX, 298, 30, ink, { font: 'bold', align: 'center' });
         cv.fillRect(leftX, 332, rightX - leftX, 1, line);
         draw(tr('DRIVING TIME'), leftX, 386, 17, quiet, { font: 'bold', align: 'left' });
-        draw(durationText, rightX, 386, 20, secondary, { font: 'num', align: 'right' });
+        draw(durationText, rightX, 386, 20, secondary, { font: 'bold', align: 'right' });
     }
 
     /** Separate BC page for average and instantaneous fuel consumption. */
@@ -3379,7 +3375,7 @@ class OverlayRenderer {
             typeof this.cr.setText !== 'function') {
             return false;
         }
-        const fKey = (fontStyleOpt === 'oem' || fontStyleOpt === 'num') ? 'num' : 'sport';
+        const fKey = (fontStyleOpt === 'oem' || fontStyleOpt === 'num') ? 'speed_oem' : 'sport';
         const alignMode = alignOpt === 'right' ? 'right' : 'center';
         const fontKey = fKey + '|' + effFontSz + '|' + alignMode;
         const txt = String(valStr !== undefined ? valStr : '--');
@@ -3417,15 +3413,15 @@ class OverlayRenderer {
                 target: 'panel',
                 klass: 'overlay',
                 z: 12,
-                x: tx + 2,
-                y: ty + 3,
+                x: tx,
+                y: ty,
                 w: tw,
                 h: th,
                 font: shadowFontRef,
                 max: 6,
                 align: alignMode,
                 size: atlas.line,
-                color: [0, 0, 0, 0.96],
+                color: [0, 0, 0, 0.85],
                 visible: true,
                 contend: false,
                 text: txt,
@@ -3480,7 +3476,7 @@ class OverlayRenderer {
             g.y = ty;
             g.w = tw;
             g.h = th;
-            this.cr.set(g.shadowRef, { x: tx + 2, y: ty + 3, w: tw, h: th });
+            this.cr.set(g.shadowRef, { x: tx, y: ty, w: tw, h: th });
             this.cr.set(g.textRef, { x: tx, y: ty, w: tw, h: th });
         }
         this._setSpeedGpuVisible(true);
@@ -3530,7 +3526,7 @@ class OverlayRenderer {
         }
         const plateOn = plateStyle !== 'none' && plateStyle !== 'outline_only';
         const isOem = (fontStyleOpt === 'oem' || fontStyleOpt === 'num');
-        const fKey = isOem ? 'num' : 'sport';
+        const fKey = isOem ? 'speed_oem' : 'sport';
         const valStr = String(spd && spd.value !== undefined ? spd.value : '--');
         const unitStr = (showUnit !== false && spd && spd.unit) ? String(spd.unit) : '';
         const sz = clamp(Number(fontSizeOpt) || 84, 48, 112);
@@ -3543,12 +3539,12 @@ class OverlayRenderer {
             const unitW = Math.ceil(cv.textWidth(unitStr, unitSz, { font: 'bold' }));
             const digitRightX = Math.max(48, cv.w - padX - unitW - gap);
             if (!skipDigits) {
-                drawTextBoldShadow(cv, valStr, digitRightX, digitY, sz, COL.white, { font: fKey, align: 'right' });
+                drawTextSubtleBlackOutline(cv, valStr, digitRightX, digitY, sz, COL.white, { font: fKey, align: 'right' });
             }
             const unitY = digitY - (isOem ? 0 : Math.round(sz * 0.05));
-            drawTextBoldShadow(cv, unitStr, digitRightX + gap, unitY, unitSz, '#eef3f9', { font: 'bold', align: 'left' });
+            drawTextSubtleBlackOutline(cv, unitStr, digitRightX + gap, unitY, unitSz, '#eef3f9', { font: 'bold', align: 'left' });
         } else if (!skipDigits) {
-            drawTextBoldShadow(cv, valStr, Math.round(cv.w / 2), digitY, sz, COL.white, { font: fKey, align: 'center' });
+            drawTextSubtleBlackOutline(cv, valStr, Math.round(cv.w / 2), digitY, sz, COL.white, { font: fKey, align: 'center' });
         }
     }
 

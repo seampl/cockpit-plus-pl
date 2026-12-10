@@ -667,7 +667,7 @@ function getDynamicHandle(familyName, pxSize) {
 
     const emb = isSport ? 0
         : (canonFam === 'bold' ? 0.011
-            : (canonFam === 'num' ? 0.008 : 0));
+            : (canonFam === 'speed_oem' ? 0.032 : canonFam === 'num' ? 0.008 : 0));
     const skewRatio = 0;
     const xStretch = 1;
     const scale = sz / ttf.unitsPerEm;
@@ -714,11 +714,11 @@ function ensureFontsHooked(fontsMod, log) {
             return ch || origGetFn.call(fontsMod, 'cjk', size, text);
         }
         if (bmwTtfRg) {
-            const fam = (name === 'bold' || name === 'num' || name === 'light') ? name : 'label';
+            const fam = (name === 'bold' || name === 'num' || name === 'light' || name === 'speed_oem') ? name : 'label';
             const h = getDynamicHandle(fam, size);
             if (h) return h;
         }
-        return origGetFn.call(fontsMod, name, size, text);
+        return origGetFn.call(fontsMod, name === 'speed_oem' ? 'gear' : name, size, text);
     };
 
     fontsMod.resolveGlyph = function (primaryFont, cp) {

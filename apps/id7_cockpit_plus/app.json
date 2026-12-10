@@ -2,7 +2,7 @@
   "id": "id7_cockpit_plus",
   "title": "Cockpit+",
   "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Automatically hides duplicate BMW maneuver guidance only while the FullView turn card is actually shown. Adjustable feathered backgrounds under speed and right-side widgets. Shares fresh temperatures with Cluster Info. Advisory turbo cooldown status for Cluster Info. Smooth four-edge widget backgrounds and higher quality map transport. Discreet driving-mode label in the unused left corner. Tighter feathered backdrops and clearer trip labels.",
-  "version": "0.9.36",
+  "version": "0.9.37",
   "autostart": true,
   "license": "GPL-3.0-only",
   "vendor": "idrive7-cockpit-plus",
@@ -31,7 +31,7 @@
   ],
   "requires": {
     "cluster-render": "2.9.11",
-    "waze-on-cluster": "2.9.8",
+    "waze-on-cluster": "2.9.9",
     "cockpit-fullview": "1.1.0"
   },
   "signals": {
@@ -680,7 +680,7 @@
       "key": "rightWidgetBackdrop",
       "label": "Rozmyte tło prawego widżetu",
       "type": "choice",
-      "default": "standard",
+      "default": "off",
       "options": [
         [
           "off",
@@ -698,7 +698,8 @@
           "strong",
           "Mocne"
         ]
-      ]
+      ],
+      "reset": 1
     },
     {
       "key": "odoFontSize",
@@ -1750,7 +1751,7 @@
         ],
         [
           "oem",
-          "Klasyczny BMW"
+          "BMW – pogrubiony"
         ]
       ]
     },
@@ -1810,7 +1811,7 @@
       "key": "speedBackdrop",
       "label": "Rozmyte tło prędkościomierza",
       "type": "choice",
-      "default": "standard",
+      "default": "off",
       "options": [
         [
           "off",
@@ -1828,7 +1829,8 @@
           "strong",
           "Mocne"
         ]
-      ]
+      ],
+      "reset": 1
     },
     {
       "key": "turnCardNudgeX",

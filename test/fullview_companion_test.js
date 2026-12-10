@@ -160,9 +160,9 @@ function testActivateNoOpWhenWazeAbsent() {
 
 function testAppRequiresAndSchema2Catalog() {
   const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'id7_cockpit_plus', 'app.json'), 'utf8'));
-  assert.strictEqual(appJson.version, '0.9.36');
+  assert.strictEqual(appJson.version, '0.9.37');
   assert.strictEqual(appJson.requires['cluster-render'], '2.9.11');
-  assert.strictEqual(appJson.requires['waze-on-cluster'], '2.9.8');
+  assert.strictEqual(appJson.requires['waze-on-cluster'], '2.9.9');
   assert.strictEqual(appJson.requires['cockpit-fullview'], '1.1.0');
 
   const dryRes = childProcess.execFileSync(
@@ -380,7 +380,7 @@ function testFullviewUpstreamPatcherAndExtraCatalog() {
   assert.strictEqual(res.clusterRenderVersion, '2.9.11');
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'compositor.cpp'), 'utf8').includes('slots_->hosted_guide(from, lh.into)'));
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'server.cpp'), 'utf8').includes('h.guide_ref = it->second'));
-  assert.strictEqual(res.wazeOnClusterVersion, '2.9.8');
+  assert.strictEqual(res.wazeOnClusterVersion, '2.9.9');
   assert.strictEqual(res.robertnWazeAppVersion, '0.6.18');
   assert.strictEqual(fs.readFileSync(path.join(crDir, 'kit', 'yuv_atlas.cpp'), 'utf8'), origAtlas, 'kit/yuv_atlas.cpp must stay untouched for upstream TraceGpu shader hash parity');
   assert.strictEqual(fs.readFileSync(path.join(crDir, 'kit', 'block_pack.cpp'), 'utf8'), origBlock, 'kit/block_pack.cpp must stay untouched for upstream TraceGpu shader hash parity');
@@ -428,7 +428,7 @@ function testFullviewUpstreamPatcherAndExtraCatalog() {
   assert.ok(/^\s*always_packed\s*=\s*0\s*$/m.test(fs.readFileSync(path.join(wocDir, 'waze-on-cluster.conf'), 'utf8')));
   const qualityConfig = fs.readFileSync(path.join(wocDir, 'waze-on-cluster.conf'), 'utf8');
   const quality = Object.fromEntries(qualityConfig.split('\n').filter(l => l.includes('=') && !l.trim().startsWith('#')).map(l => l.split('=').map(s => s.trim())));
-  for (const [k,v] of Object.entries({ pan_blocks: 0, tex_level_bits: 0, dirty_threshold: 4, dirty_settle_ms: 250, target_fps: 24, picture_fps: 24 })) {
+  for (const [k,v] of Object.entries({ pan_blocks: 0, tex_level_bits: 0, dirty_threshold: 4, dirty_settle_ms: 250, target_fps: 30, picture_fps: 30 })) {
     assert.strictEqual(quality[k], String(v), k);
   }
   assert.ok(fs.readFileSync(path.join(wocDir, 'patch', 'patchd.js'), 'utf8').includes('cockpitFullviewResArgs'));

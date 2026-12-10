@@ -3375,9 +3375,9 @@ function inBox(x, y, box) {
         assert.strictEqual(appSpec.id, 'id7_cockpit_plus');
         assert.strictEqual(appSpec.title, 'Cockpit+');
         assert.strictEqual(appSpec.loggingId, 'OA7C');
-        assert.strictEqual(appSpec.version, '0.9.36');
+        assert.strictEqual(appSpec.version, '0.9.37');
         assert.strictEqual(appSpec.requires && appSpec.requires['cluster-render'], '2.9.11');
-        assert.strictEqual(appSpec.requires && appSpec.requires['waze-on-cluster'], '2.9.8');
+        assert.strictEqual(appSpec.requires && appSpec.requires['waze-on-cluster'], '2.9.9');
         assert.strictEqual(appSpec.requires && appSpec.requires['cockpit-fullview'], '1.1.0');
         assert(!appSpec.npmFiles, 'jpeg_decoder.js must be bundled directly without npmFiles');
         assert(fs.existsSync(path.join(APP_DIR, 'jpeg_decoder.js')));
@@ -3977,7 +3977,9 @@ function inBox(x, y, box) {
         ['45:', '48:', '49:', '57:'].forEach((prefix) => {
             assert(gpuOps.fonts[0].glyphs.indexOf(prefix) >= 0, 'Atlas must pack glyph code ' + prefix);
         });
-        assert.strictEqual(gpuOps.texts.length, 2, 'Must create shadow + main GPU text layers');
+        assert.strictEqual(gpuOps.texts.length, 2, 'Must create outline + main GPU text layers');
+        assert.strictEqual(gpuOps.texts[0].x,gpuOps.texts[1].x);
+        assert.strictEqual(gpuOps.texts[0].y,gpuOps.texts[1].y);
         assert(gpuOps.texts.every((t) => t.contend === false), 'GPU speed text layers must set contend:false');
         assert.strictEqual(gpuOps.texts[1].text, '84', 'Initial GPU text must include oem speedDisplayOffset');
         assert.strictEqual(gpuOps.texts[1].align, 'right', 'GPU digits must right-align so unit stays anchored on the right');
