@@ -159,6 +159,9 @@ function inBox(x, y, box) {
         for (let x = 0; x < cv.w; x++) assert(alpha(x, 0) === 0 && alpha(x, cv.h - 1) === 0);
         for (let y = 0; y < cv.h; y++) assert(alpha(0, y) === 0 && alpha(cv.w - 1, y) === 0);
         assert(alpha(120, 10) < alpha(120, 30) && alpha(120, 169) < alpha(120, 149));
+        const rect = require(path.join(APP_DIR, 'overlay_renderer')).rightBackdropRect({x:1244,y:88,w:536,h:520}, 'trip');
+        assert(rect.x >= 1244 && rect.x + rect.w <= 1640);
+        assert(rect.y < 88 + 146 && rect.y + rect.h > 88 + 386);
         paintSoftBackdrop(cv, 'off', true);
         assert.strictEqual(alpha(120, 90), 0);
     });
@@ -3372,7 +3375,7 @@ function inBox(x, y, box) {
         assert.strictEqual(appSpec.id, 'id7_cockpit_plus');
         assert.strictEqual(appSpec.title, 'Cockpit+');
         assert.strictEqual(appSpec.loggingId, 'OA7C');
-        assert.strictEqual(appSpec.version, '0.9.35');
+        assert.strictEqual(appSpec.version, '0.9.36');
         assert.strictEqual(appSpec.requires && appSpec.requires['cluster-render'], '2.9.11');
         assert.strictEqual(appSpec.requires && appSpec.requires['waze-on-cluster'], '2.9.8');
         assert.strictEqual(appSpec.requires && appSpec.requires['cockpit-fullview'], '1.1.0');
