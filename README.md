@@ -26,10 +26,10 @@ Repozytorium buduje paczki z aktualnych źródeł Roberta Nisipeanu z [`robertni
 | Komponent | Rodzaj | Wersja | Zastosowanie |
 | --- | --- | --- | --- |
 | `cluster-render` | Narzędzie | `2.9.11` (upstream `0.9.4`) | Renderowanie warstw zestawu wskaźników i HUD, tekst GPU oraz wygaszanie krawędzi mapy |
-| `waze-on-cluster` | Narzędzie | `2.9.7` (upstream `0.15.2`) | FullView `1632x720`, wyśrodkowany obszar CarPlay `560x500+536+110`, projekcja na zestaw wskaźników i HUD |
+| `waze-on-cluster` | Narzędzie | `2.9.10` (upstream `0.15.2`) | FullView `1632x720`, wyśrodkowany obszar CarPlay `560x500+536+110`, projekcja na zestaw wskaźników i HUD |
 | `robertn_waze_cluster` | Aplikacja opcjonalna | `0.6.18` (upstream `0.7.0`) | Panel sterowania i diagnostyki „Maps on cluster” |
 | `cockpit-fullview` | Narzędzie | `1.1.0` | Konfiguracja trybu FullView i naprawa konfliktujących ustawień |
-| `id7_cockpit_plus` | Aplikacja | `0.9.30` | Menu, widżety zestawu wskaźników i HUD |
+| `id7_cockpit_plus` | Aplikacja | `0.9.38` | Menu, widżety zestawu wskaźników i HUD |
 
 ## Instalacja z MGU Store
 
@@ -37,7 +37,7 @@ Repozytorium buduje paczki z aktualnych źródeł Roberta Nisipeanu z [`robertni
 2. Dodaj źródło typu **Releases**:
 
    ```text
-   bmw-apps/cockpit-plus-pl
+   seampl/cockpit-plus-pl
    ```
 
 3. Zainstaluj **Cockpit+**. MGU Store powinien rozwiązać zależności `cluster-render`, `waze-on-cluster` i `cockpit-fullview`.
@@ -82,3 +82,7 @@ npm run bench
 - Klient i protokół `cluster-render`: MPL-2.0; usługa: GPL-3.0-or-later.
 - `mgu-render`: GPL-3.0 / MIT.
 - Projekt korzysta z pracy [`chyiz/idrive7-cluster-plus`](https://github.com/chyiz/idrive7-cluster-plus), [`cauliflowermossgrape/idrive7-apps`](https://github.com/cauliflowermossgrape/idrive7-apps), [`robertnisipeanu/idrive-apps`](https://github.com/robertnisipeanu/idrive-apps) i [`robertnisipeanu/mgu-store`](https://github.com/robertnisipeanu/mgu-store).
+
+## 0.9.38 — integration candidate
+
+Imports upstream Cockpit+ 0.9.30–0.9.31 Waze visual extraction, maneuver and ETA diagnostics, speed display filtering, widget readability improvements and desktop/native regression fixtures. Keeps the local FullView, speed and right-widget backdrops, shared temperature and turbo cooldown interfaces, drive-mode indicator and hosted BMW guidance suppression. The Waze visual extractor needs the Waze app visible full-screen in CarPlay; existing SOME/IP guidance remains available. Native baseline is still pinned to the previously tested 0.15.2/0.9.4 for this integration step. Candidate branch is built and tested without replacing the public Store catalog.
