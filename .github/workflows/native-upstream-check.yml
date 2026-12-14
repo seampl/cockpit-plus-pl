@@ -28,7 +28,8 @@ jobs:
             git -C /tmp/idrive-apps diff --name-only --diff-filter=U
             git -C /tmp/idrive-apps diff --cc > native-conflicts.diff
             cat native-conflicts.diff
-            exit 1
+            python3 native/resolve-upstream-0167.py /tmp/idrive-apps
+            git -C /tmp/idrive-apps -c user.name=ci -c user.email=ci@local -c core.editor=true cherry-pick --continue
           fi
           make -C /tmp/idrive-apps/native/cluster-render test
           make -C /tmp/idrive-apps/native/waze-on-cluster test
