@@ -1,0 +1,41 @@
+name: Native upstream integration check
+on:
+  push:
+    branches: ['integration/native-0.16.7']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Transplant local FullView changes to native upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q https://github.com/robertnisipeanu/idrive-apps.git /tmp/idrive-apps
+          git -C /tmp/idrive-apps checkout -q 53923db9848ac16345c410f91a8cb46e08c05d36
+          node native/fullview-patch.js --idrive-apps /tmp/idrive-apps
+          git -C /tmp/idrive-apps add -A
+          git -C /tmp/idrive-apps -c user.name=ci -c user.email=ci@local commit -qm 'Existing Cockpit+ native changes'
+          LOCAL=$(git -C /tmp/idrive-apps rev-parse HEAD)
+          git -C /tmp/idrive-apps checkout -q -B integration 4709af7d2d6bd7dfa6f348548f699338619dfc25
+          if ! git -C /tmp/idrive-apps -c user.name=ci -c user.email=ci@local cherry-pick "$LOCAL"; then
+            git -C /tmp/idrive-apps diff --name-only --diff-filter=U
+            git -C /tmp/idrive-apps diff --cc > native-conflicts.diff
+            cat native-conflicts.diff
+            exit 1
+          fi
+          make -C /tmp/idrive-apps/native/cluster-render test
+          make -C /tmp/idrive-apps/native/waze-on-cluster test
+      - name: Archive conflicts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-conflicts
+          path: native-conflicts.diff
+          if-no-files-found: ignore
