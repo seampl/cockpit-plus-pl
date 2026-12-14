@@ -550,7 +550,7 @@ function testOverlayRendererFullviewMapHost() {
   r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview_dials' }, 960);
   assert.strictEqual(r.lastSummary.showClusterSpeed, false, 'cold-boot guard must suppress auto speed before map hosting is live');
 
-  // 1b. Once hosting reports live, default fullview_dials sends cropped 1632x540 (y=76..616) mask_mode: 1, mask_feather: 160 and auto-enables speed overlay
+  // 1b. Once hosting reports live, default fullview_dials sends cropped 1632x540 (y=76..616) mask_mode: 1, mask_feather: 52 and auto-enables speed overlay
   r.cr.emit('hosting', 'map', { state: 'live' });
   r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview_dials' }, 1000);
   assert.ok(calls.hosts.length >= 1);
