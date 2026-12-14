@@ -19,7 +19,7 @@ jobs:
       - name: Fetch exact Cluster Info candidate
         run: |
           git clone -q https://github.com/seampl/idrive7-cluster-info.git cluster-info
-          git -C cluster-info checkout -q c42ba463b1ebc6bfc6a0ddd246db009594506b92
+          git -C cluster-info checkout -q 98de4358ee22801265b148af2125a5ae04dab870
       - name: Run existing and imported regressions
         working-directory: cluster-info
         run: |
