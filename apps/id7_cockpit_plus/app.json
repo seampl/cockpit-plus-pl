@@ -1,8 +1,8 @@
 {
   "id": "id7_cockpit_plus",
   "title": "Cockpit+",
-  "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Automatically hides duplicate BMW maneuver guidance only while the FullView turn card is actually shown. Adjustable feathered backgrounds under speed and right-side widgets. Shares fresh temperatures with Cluster Info. Advisory turbo cooldown status for Cluster Info. Smooth four-edge widget backgrounds and higher quality map transport. Discreet driving-mode label in the unused left corner. Tighter feathered backdrops and clearer trip labels.",
-  "version": "0.9.37",
+  "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Automatically hides duplicate BMW maneuver guidance only while the FullView turn card is actually shown. Adjustable feathered backgrounds under speed and right-side widgets. Shares fresh temperatures with Cluster Info. Advisory turbo cooldown status for Cluster Info. Smooth four-edge widget backgrounds and higher quality map transport. Discreet driving-mode label in the unused left corner. Tighter feathered backdrops and clearer trip labels. Waze visual maneuver and ETA extraction, speed display filtering and diagnostics.",
+  "version": "0.9.38",
   "autostart": true,
   "license": "GPL-3.0-only",
   "vendor": "idrive7-cockpit-plus",
@@ -31,7 +31,7 @@
   ],
   "requires": {
     "cluster-render": "2.9.11",
-    "waze-on-cluster": "2.9.9",
+    "waze-on-cluster": "2.9.10",
     "cockpit-fullview": "1.1.0"
   },
   "signals": {
@@ -458,6 +458,8 @@
         "clusterEtaPill",
         "etaPillScale",
         "etaPillPlate",
+        "wazeTurnEta",
+        "wazeStreetMask",
         "clusterSpeedOverlay",
         "speedDisplayOffset",
         "speedFontStyle",
@@ -559,6 +561,16 @@
           "tworow",
           "DIAG_NAV",
           "Nawigacja HUD i wykrywanie mapy"
+        ],
+        [
+          "tworow",
+          "DIAG_WAZE",
+          "Diagnostyka Waze: karty manewru i ETA"
+        ],
+        [
+          "tworow",
+          "DIAG_WAZE_CAPTURE",
+          "Ekstraktor Waze: przechwytywanie i rozpoznawanie"
         ],
         [
           "tworow",
@@ -1437,12 +1449,12 @@
       "key": "mapBezelFeather",
       "label": "Szerokość wygaszania przy tarczy",
       "type": "choice",
-      "default": "standard",
-      "reset": 5,
+      "default": "custom",
+      "reset": 6,
       "options": [
         [
           "standard",
-          "Standardowa 52 px (domyślnie)"
+          "Standardowa 52 px"
         ],
         [
           "tight",
@@ -1454,7 +1466,7 @@
         ],
         [
           "custom",
-          "Własna (ustaw piksele poniżej)"
+          "Własna (ustaw piksele poniżej, domyślnie)"
         ]
       ]
     },
@@ -1463,7 +1475,8 @@
       "label": "Własna szerokość wygaszania mapy",
       "type": "number",
       "unit": "px",
-      "default": 52,
+      "default": 160,
+      "reset": 6,
       "steps": [
         28,
         36,
@@ -1667,6 +1680,28 @@
         [
           "none",
           "Bez ramki i tła"
+        ]
+      ]
+    },
+    {
+      "key": "wazeTurnEta",
+      "label": "Karty manewru i ETA dla Waze",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "wazeStreetMask",
+      "label": "Przysłanianie ulicy OEM (Waze)",
+      "type": "choice",
+      "default": "long",
+      "options": [
+        [
+          "long",
+          "Długie (pełne zakrycie)"
+        ],
+        [
+          "short",
+          "Krótkie (bez trybu jazdy)"
         ]
       ]
     },
