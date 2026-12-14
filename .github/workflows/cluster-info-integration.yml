@@ -1,0 +1,34 @@
+name: Cluster Info integration regression
+on:
+  push:
+    branches: ['integration/native-0.16.7']
+    paths: ['.github/workflows/cluster-info-integration.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch exact Cluster Info candidate
+        run: |
+          git clone -q https://github.com/seampl/idrive7-cluster-info.git cluster-info
+          git -C cluster-info checkout -q c42ba463b1ebc6bfc6a0ddd246db009594506b92
+      - name: Run existing and imported regressions
+        working-directory: cluster-info
+        run: |
+          set -e
+          node kit/tools/test_runtime.js
+          node kit/tools/test_cluster_info_overlay.js
+          node kit/tools/test_cluster_info.js
+          node kit/tools/test_cluster_info_gap.js
+          pip install opencv-python-headless==4.10.0.84
+          for t in engine app centre data finder logs providers shared signals; do
+            node tools/test_$t.js
+          done
