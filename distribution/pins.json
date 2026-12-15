@@ -1,0 +1,26 @@
+{
+  "publish_ready": false,
+  "cockpit": {
+    "repo": "seampl/cockpit-plus-pl",
+    "tag": "v0.9.37",
+    "version": "0.9.37"
+  },
+  "apps": [
+    {
+      "repo": "seampl/idrive7-custom-apps",
+      "commit": "22fc7ad682e33e7b9e089485592caa6e3c4e838e",
+      "id": "speed_limit",
+      "version": "1.0.44",
+      "title": "Speed Limit PL",
+      "description": "Ograniczenia prędkości online i regionalnie offline, znaki na zegarach, regulowane ostrzeżenia głosowe Zuzanny. Źródła i pokrycie zależą od danych; Blitzer Live eksperymentalny i domyślnie wyłączony."
+    },
+    {
+      "repo": "seampl/idrive7-cluster-info",
+      "commit": "98de4358ee22801265b148af2125a5ae04dab870",
+      "id": "cluster_info",
+      "version": "1.8.4",
+      "title": "Cluster Info PL",
+      "description": "Cztery odczyty temperatur, integracja z Cockpit+, opcjonalny wskaźnik chłodzenia turbo przy małej prędkości oraz odstęp od pojazdu, jeśli auto udostępnia odpowiednie sygnały."
+    }
+  ]
+}
