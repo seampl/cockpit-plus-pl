@@ -2,7 +2,7 @@
   "id": "id7_cockpit_plus",
   "title": "Cockpit+",
   "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Automatically hides duplicate BMW maneuver guidance only while the FullView turn card is actually shown. Adjustable feathered backgrounds under speed and right-side widgets. Shares fresh temperatures with Cluster Info. Advisory turbo cooldown status for Cluster Info. Smooth four-edge widget backgrounds and higher quality map transport. Discreet driving-mode label in the unused left corner. Tighter feathered backdrops and clearer trip labels. Waze visual maneuver and ETA extraction, speed display filtering and diagnostics.",
-  "version": "0.9.38",
+  "version": "0.9.39",
   "autostart": true,
   "license": "GPL-3.0-only",
   "vendor": "idrive7-cockpit-plus",
@@ -30,8 +30,8 @@
     "ID7"
   ],
   "requires": {
-    "cluster-render": "2.9.11",
-    "waze-on-cluster": "2.9.10",
+    "cluster-render": "2.9.12",
+    "waze-on-cluster": "2.9.11",
     "cockpit-fullview": "1.1.0"
   },
   "signals": {
