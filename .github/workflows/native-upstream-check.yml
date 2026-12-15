@@ -31,8 +31,12 @@ jobs:
             python3 native/resolve-upstream-0167.py /tmp/idrive-apps
             git -C /tmp/idrive-apps -c user.name=ci -c user.email=ci@local -c core.editor=true cherry-pick --continue
           fi
+          python3 native/recovery-hardening.py /tmp/idrive-apps
+          cd /tmp/idrive-apps/native/waze-on-cluster
+          TEST_ONLY='a failed rw remount' node patch/test/recovery_test.js
+          cd -
           make -C /tmp/idrive-apps/native/cluster-render test
-          make -C /tmp/idrive-apps/native/waze-on-cluster test
+          make -C /tmp/idrive-apps/native/waze-on-cluster RUN_JOBS=2 test
       - name: Archive conflicts
         if: failure()
         uses: actions/upload-artifact@v4
