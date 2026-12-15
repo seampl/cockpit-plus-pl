@@ -104,13 +104,15 @@ def build_app(pin, work, out, base):
                 if "package/javascript/voice_" + clip + ".pcmgz" not in members:
                     raise ValueError("Missing voice: " + clip)
     shutil.copyfile(package, out / name)
-    icon = pin["id"] + ".png"
-    shutil.copyfile(app / "icon.png", out / icon)
-    return {"id": pin["id"], "kind": "app", "title": pin["title"], "description": pin["description"],
-            "texts": {"pl": {"title": pin["title"], "description": pin["description"]}},
-            "version": pin["version"], "author": spec.get("vendor", "custom"), "artifact": artifact(out / name, base),
-            "uninstallable": True, "mguHmi": spec.get("mguHmi", ["ID7"]), "requires": spec.get("requires", {}),
-            "icon": icon, "iconSha256": sha(out / icon)}
+    entry = {"id": pin["id"], "kind": "app", "title": pin["title"], "description": pin["description"],
+             "texts": {"pl": {"title": pin["title"], "description": pin["description"]}},
+             "version": pin["version"], "author": spec.get("vendor", "custom"), "artifact": artifact(out / name, base),
+             "uninstallable": True, "mguHmi": spec.get("mguHmi", ["ID7"]), "requires": spec.get("requires", {})}
+    if (app / "icon.png").is_file():
+        icon = pin["id"] + ".png"
+        shutil.copyfile(app / "icon.png", out / icon)
+        entry.update(icon=icon, iconSha256=sha(out / icon))
+    return entry
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", required=True)
