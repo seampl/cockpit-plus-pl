@@ -22,5 +22,7 @@
       "title": "Cluster Info PL",
       "description": "Cztery odczyty temperatur, integracja z Cockpit+, opcjonalny wskaźnik chłodzenia turbo przy małej prędkości oraz odstęp od pojazdu, jeśli auto udostępnia odpowiednie sygnały."
     }
-  ]
+  ],
+  "redistribution_reviewed": false,
+  "approved_external_dependencies": {}
 }

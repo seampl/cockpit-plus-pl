@@ -1,0 +1,78 @@
+name: BMW Apps PL — build and release
+on:
+  push:
+    branches: [main]
+    paths: ['pins.json', 'build.py', '.github/workflows/release.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish verified catalog'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: bmw-apps-catalog
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: tag
+        run: echo "value=bundle-${GITHUB_SHA:0:12}" >> "$GITHUB_OUTPUT"
+      - name: Assemble verified catalog
+        run: python3 build.py --repo "$GITHUB_REPOSITORY" --tag "${{ steps.tag.outputs.value }}" --output dist
+      - name: Verify release approval
+        if: inputs.publish == true
+        run: |
+          python3 - <<'PY'
+          import json, os
+          p = json.load(open('pins.json'))
+          r = json.load(open('dist/release-report.json'))
+          assert os.environ['GITHUB_REPOSITORY'] == 'seampl/bmw-apps', 'Wrong publication repository'
+          assert os.environ['GITHUB_REF'] == 'refs/heads/main', 'Publish main only'
+          assert p.get('publish_ready') is True, 'Release not approved'
+          assert p.get('redistribution_reviewed') is True, 'External asset and software rights not reviewed'
+          assert r['external_dependencies'] == p.get('approved_external_dependencies', {}), 'Unresolved or changed external dependencies'
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bmw-apps-dist
+          path: dist/
+    outputs:
+      tag: ${{ steps.tag.outputs.value }}
+  publish:
+    needs: build
+    if: github.repository == 'seampl/bmw-apps' && github.ref == 'refs/heads/main' && inputs.publish == true
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: bmw-apps-dist
+          path: dist
+      - name: Publish immutable release and switch catalog last
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ASSETS=(dist/*.tgz dist/*.png dist/catalog.json dist/mgu-store.json dist/release-report.json)
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Versioned release already exists; inspect before republishing."
+            exit 1
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "BMW Apps PL — $TAG" --notes "Zatwierdzony zestaw aplikacji i komponentów MGU Store. Wersje oraz zależności: release-report.json." "${ASSETS[@]}"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          if gh release view catalog --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload catalog --repo "$GITHUB_REPOSITORY" dist/catalog.json dist/*.png --clobber
+          else
+            gh release create catalog --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BMW Apps PL — katalog MGU Store" --notes "Źródło aktualizacji dla iDrive 7." dist/catalog.json dist/*.png
+          fi
