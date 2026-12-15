@@ -1,0 +1,84 @@
+name: Compare recovery tests with clean upstream
+on:
+  push:
+    branches: ['integration/native-0.16.7']
+    paths: ['.github/workflows/native-recovery-diagnosis.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [upstream, integrated]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch exact source
+        shell: bash
+        env:
+          SOURCE: ${{ matrix.source }}
+        run: |
+          set -euo pipefail
+          git clone -q https://github.com/robertnisipeanu/idrive-apps.git /tmp/idrive-apps
+          if [ "$SOURCE" = integrated ]; then
+            git -C /tmp/idrive-apps checkout -q 53923db9848ac16345c410f91a8cb46e08c05d36
+            node native/fullview-patch.js --idrive-apps /tmp/idrive-apps
+            git -C /tmp/idrive-apps add -A
+            git -C /tmp/idrive-apps -c user.name=ci -c user.email=ci@local commit -qm 'Existing Cockpit+ native changes'
+            LOCAL=$(git -C /tmp/idrive-apps rev-parse HEAD)
+            git -C /tmp/idrive-apps checkout -q -B integration 4709af7d2d6bd7dfa6f348548f699338619dfc25
+            if ! git -C /tmp/idrive-apps -c user.name=ci -c user.email=ci@local cherry-pick "$LOCAL"; then
+              python3 native/resolve-upstream-0167.py /tmp/idrive-apps
+              git -C /tmp/idrive-apps -c user.name=ci -c user.email=ci@local -c core.editor=true cherry-pick --continue
+            fi
+            git -C /tmp/idrive-apps diff 4709af7d2d6bd7dfa6f348548f699338619dfc25 -- native/waze-on-cluster/patch > integrated-patch.diff
+          else
+            git -C /tmp/idrive-apps checkout -q 4709af7d2d6bd7dfa6f348548f699338619dfc25
+          fi
+          git -C /tmp/idrive-apps rev-parse HEAD
+      - name: Repeat recovery assertions with and without CPU contention
+        shell: bash
+        run: |
+          set -uo pipefail
+          cd /tmp/idrive-apps/native/waze-on-cluster
+          umask 077
+          mkdir -p "$GITHUB_WORKSPACE/recovery-logs"
+          dir="$GITHUB_WORKSPACE/recovery-logs"
+          result=0
+          for load in idle busy; do
+            pids=()
+            if [ "$load" = busy ]; then
+              for ((i=0;i<$(nproc);i++)); do yes >/dev/null & pids+=("$!"); done
+            fi
+            for i in 1 2 3 4 5; do
+              if timeout 60s env TEST_ONLY='a boot step out of time' node patch/test/recovery_test.js >"$dir/boot-$load-$i.log" 2>&1; then
+                echo "boot $load $i PASS"
+              else
+                echo "boot $load $i FAIL"
+                cat "$dir/boot-$load-$i.log"
+                result=1
+              fi
+            done
+            if timeout 180s node patch/test/capture_host_test.js >"$dir/capture-$load.log" 2>&1; then
+              echo "capture $load PASS"
+            else
+              echo "capture $load FAIL"
+              cat "$dir/capture-$load.log"
+              result=1
+            fi
+            for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+          done
+          exit "$result"
+      - name: Archive evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovery-${{ matrix.source }}
+          path: |
+            recovery-logs/
+            integrated-patch.diff
