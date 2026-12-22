@@ -10,7 +10,7 @@ permissions:
   contents: write
 concurrency:
   group: cockpit-ridetube-test-catalog
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     if: github.repository == 'seampl/cockpit-plus-pl' && github.ref == 'refs/heads/test/ridetube-catalog'
@@ -40,7 +40,7 @@ jobs:
       - name: Build app from our source
         working-directory: work/ridetube
         run: |
-          python3 kit/tools/build.py --language pl jap_ridetube
+          python3 kit/tools/build.py --language en jap_ridetube
           sh tools/check_node8.sh
           node kit/tools/test_parked.js
       - name: Build and test decoder
