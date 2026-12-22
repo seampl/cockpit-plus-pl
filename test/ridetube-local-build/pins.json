@@ -1,0 +1,14 @@
+{
+  "upstream_tree": "c282d047e66c898467426610b73bbd23a36ba3a8",
+  "packer_commit": "5b367ff8b33caca82a00715eb9af537aa19e228d",
+  "current_catalog_sha256": "ab8a11e8bc1ad119723a51d34329510089a50c79da3bfdc8fda02be39e47b77e",
+  "release_tag": "ridetube-personal-v0.7.5",
+  "app_version": "0.7.5",
+  "service_version": "0.5.16",
+  "node_version": "22.23.4",
+  "node": {
+    "url": "https://github.com/JustAnotherPU/ridetube/releases/download/catalog/jap-node22%4022.23.4.tgz",
+    "sha256": "c62a8e2a3803b858b4d1020cb19746c8bd9ae8b753145f80c5adf7d781692743",
+    "size": 49203293
+  }
+}

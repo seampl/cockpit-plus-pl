@@ -1,0 +1,82 @@
+name: Build and publish independent RideTube
+on:
+  push:
+    branches:
+      - test/ridetube-catalog
+    paths:
+      - 'test/ridetube-local-build/**'
+      - '.github/workflows/ridetube-local-build.yml'
+permissions:
+  contents: write
+concurrency:
+  group: cockpit-ridetube-test-catalog
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'seampl/cockpit-plus-pl' && github.ref == 'refs/heads/test/ridetube-catalog'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify source snapshot and catalog tests
+        run: |
+          test "$(git rev-parse HEAD:vendor/ridetube)" = c282d047e66c898467426610b73bbd23a36ba3a8
+          cd test/ridetube-local-build
+          python3 -m unittest -v test_build
+      - name: Prepare app and service source
+        run: |
+          mkdir -p work
+          python3 test/ridetube-local-build/build.py prepare --source vendor/ridetube --work work/ridetube
+          git clone --quiet --no-checkout https://github.com/robertnisipeanu/mgu-store.git work/mgu-store
+          git -C work/mgu-store checkout --quiet --detach 5b367ff8b33caca82a00715eb9af537aa19e228d
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Build app from our source
+        working-directory: work/ridetube
+        run: |
+          python3 kit/tools/build.py --language pl jap_ridetube
+          sh tools/check_node8.sh
+          node kit/tools/test_parked.js
+      - name: Build and test decoder
+        working-directory: work/ridetube
+        run: |
+          make -C native/ytdec test
+          for n in 1 2 3; do
+            if make -C native/ytdec target; then exit 0; fi
+            test "$n" -lt 3 || exit 1
+            sleep 5
+          done
+      - name: Build and test service
+        working-directory: work/ridetube/native/jap-ridetube-d
+        run: |
+          export MGU_STORE="$GITHUB_WORKSPACE/work/mgu-store"
+          export PYTHON=python3.12 SOURCE_DATE_EPOCH=0
+          sh build.sh
+      - name: Assemble owned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p backup
+          gh release download catalog --pattern catalog.json --dir backup
+          python3 test/ridetube-local-build/build.py finalize --work work/ridetube --current backup/catalog.json --out rt-owned --repo "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: independent-ridetube-and-previous-catalog
+          path: |
+            rt-owned/
+            backup/catalog.json
+      - name: Publish isolated test release and switch catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p check
+          gh release download catalog --pattern catalog.json --dir check
+          cmp backup/catalog.json check/catalog.json
+          gh release create ridetube-personal-v0.7.5 rt-owned/*.tgz rt-owned/catalog.json rt-owned/ridetube-build-report.json --target "$GITHUB_SHA" --prerelease --title "RideTube PL 0.7.5 — test własny" --notes "Aplikacja i usługa zbudowane ze źródeł vendor/ridetube. Oryginał GPL-3.0-or-later: https://github.com/JustAnotherPU/ridetube/tree/v0.7.4. Źródła i skrypt kompilacji: commit tego wydania. Node.js 22.23.4: przypięty oryginalny pakiet runtime, hostowany tutaj; źródła: https://github.com/nodejs/node/tree/v22.23.4. Test na postoju, bez zmian zachowania aplikacji."
+          gh release upload catalog rt-owned/catalog.json --clobber
