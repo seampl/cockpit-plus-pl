@@ -1,0 +1,31 @@
+{
+  "upstream": "https://github.com/JustAnotherPU/ridetube/releases/download/catalog",
+  "current_catalog_sha256": "0f8b48936e27f9a576f9e46b44f65cac085a7442fd9a74a6285803f551208bc3",
+  "assets": {
+    "catalog.json": {
+      "size": 3811,
+      "sha256": "6cb01a8add4025c02990e21f79b1f898f765cb3f095ffd5a3faa80d868f41f4d"
+    },
+    "jap-node22@22.23.4.tgz": {
+      "size": 49203293,
+      "sha256": "c62a8e2a3803b858b4d1020cb19746c8bd9ae8b753145f80c5adf7d781692743"
+    },
+    "jap-ridetube-d@0.5.15.tgz": {
+      "size": 8921453,
+      "sha256": "8f9cda09c75867e0960a786fadd5e37b2469b4553bce3443789baa1a75cb9466"
+    },
+    "jap_ridetube.png": {
+      "size": 14570,
+      "sha256": "afbf63c28de964d4f249f062bdbddf853fe1e676cc8d62f59028ea0f1c6a9876"
+    },
+    "jap_ridetube@0.7.4.tgz": {
+      "size": 3719483,
+      "sha256": "0b31fd350a590c901e34189e3721478191646cccc074e95b703ed9a67ddbe520"
+    }
+  },
+  "components": {
+    "jap_ridetube": "0.7.4",
+    "jap-ridetube-d": "0.5.15",
+    "jap-node22": "22.23.4"
+  }
+}

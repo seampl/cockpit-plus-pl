@@ -1,0 +1,45 @@
+name: RideTube personal catalog test
+on:
+  push:
+    branches:
+      - test/ridetube-catalog
+    paths:
+      - 'test/ridetube-catalog/**'
+      - '.github/workflows/ridetube-personal-test.yml'
+permissions:
+  contents: write
+concurrency:
+  group: cockpit-ridetube-test-catalog
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'seampl/cockpit-plus-pl' && github.ref == 'refs/heads/test/ridetube-catalog'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test catalog merge
+        working-directory: test/ridetube-catalog
+        run: python3 -m unittest -v test_publish
+      - name: Assemble test catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p backup
+          gh release download catalog --pattern catalog.json --dir backup
+          python3 test/ridetube-catalog/publish.py --current backup/catalog.json --out rt-catalog
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cockpit-catalog-before-ridetube
+          path: backup/catalog.json
+      - name: Publish to existing Cockpit test source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p check
+          gh release download catalog --pattern catalog.json --dir check
+          cmp backup/catalog.json check/catalog.json
+          gh release upload catalog rt-catalog/jap_ridetube.png --clobber
+          gh release upload catalog rt-catalog/catalog.json --clobber
