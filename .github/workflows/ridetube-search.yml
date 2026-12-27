@@ -21,6 +21,9 @@ jobs:
           node test-search-preview.js
           sh tools/check_node8.sh
           node kit/tools/test_parked.js
+          mkdir oap-sdk
+          echo 'module.exports = {};' > oap-sdk/index.js
+          echo '{"name":"oap-sdk","version":"0.0.0","main":"index.js","private":true}' > oap-sdk/package.json
           python3 kit/tools/build.py --language en jap_ridetube
           mkdir -p preview
           python3 - <<'PY'

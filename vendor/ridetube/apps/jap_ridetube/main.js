@@ -1288,14 +1288,14 @@ mgu.run({
         // scrolled up under the row's foot, and the controller (when in use) onto the first one
         function drawResults(cv) {
             if (!model.connected) return say(cv, OFF, OFF2);
-            const jump = toResults && !model.searching && model.results.length > 0;
+            const jump = toResults && !model.searching;
             if (!model.searching) toResults = false;
             const sections = page.sections(shown);
-            const row = jump && layout(sections).rows.find((r) => !r.chan && r.items.length);
+            const row = jump && layout(sections).rows.find((r) => !r.chan);
             if (row) vs('results').sy = Math.max(0, row.y - 8);
             else if (jump) vs('results').sy = 0;
             drawPage(cv, sections);
-            const first = row && focusKey && Object.keys(laid.where).find((k) => {
+            const first = row && row.items.length && focusKey && Object.keys(laid.where).find((k) => {
                 const w = laid.where[k];
                 return !laid.rows[w.ri].chan && w.i === 0;
             });
