@@ -1,17 +1,5 @@
 'use strict';
-/**
- * The Search page (the rail's Search; the page idea after marilykinson-glitch's fork, written anew): a row of
- * tiles - Type a search (the HMI's speller, parked only: driving, the tile says why and main.js's type() opens nothing),
- * Menu (the HMI menu: the account, Settings, Send logs; the rail's Search opened it before), the recent searches
- * (newest first, a press runs one again), Clear recent searches - then the last search's results as a grid, or
- * what became of it.
- * The service has no suggestions, so none are shown here (the HMI menu keeps its fixed ones).
- * The recent searches live in the app's settings (key "recent", at most 10; the HMI menu shows the first ones).
- *
- *   const page = require('./search')({ settings, legacy, model, t, whole, message, moving, type, run, menu, flash, changed, glyphs });
- *   page.add(q); page.clear(); page.list()       // the recent searches
- *   drawPage(cv, page.sections(shown))           // from main.js's results page
- */
+
 const fs = require('fs');
 
 const MAX = 10;
@@ -36,6 +24,28 @@ module.exports = function searchPage(o) {
 
     // a magnifier, big enough for a tile's picture
     const LENS = (cv, cx, cy, c) => { cv.arc(cx - 10, cy - 10, 26, 34, 0, 360, c); cv.line(cx + 12, cy + 12, cx + 36, cy + 36, 9, c); };
+    const label = (pl, en) => o.lang && o.lang() === 'pl' ? pl : en;
+    const favKey = 'searchFavorites';
+    let fav = clean(settings.get(favKey)) || [];
+    const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+    const mic = (cv, x, y, c) => {
+        cv.roundRect(x - 12, y - 38, 24, 48, 12, c);
+        cv.polyline([[x - 24, y - 10], [x - 24, y + 4], [x - 16, y + 16], [x, y + 21], [x + 16, y + 16], [x + 24, y + 4], [x + 24, y - 10]], 5, c);
+        cv.line(x, y + 21, x, y + 36, 5, c);
+        cv.line(x - 14, y + 36, x + 14, y + 36, 5, c);
+    };
+    const phone = (cv, x, y, c) => {
+        cv.strokeRoundRect(x - 23, y - 39, 46, 78, 9, 5, c);
+        cv.line(x - 8, y + 29, x + 8, y + 29, 4, c);
+    };
+    const star = (cv, x, y, c) => {
+        const points = [];
+        for (let i = 0; i <= 10; i++) {
+            const a = i * Math.PI / 5, r = i % 2 ? 18 : 40;
+            points.push([x + Math.sin(a) * r, y - Math.cos(a) * r]);
+        }
+        cv.polyline(points, 5, c);
+    };
     function sections(shown) {
         const moving = o.moving(), g = o.glyphs();
         const type = { id: '::type', title: t('Type a search'), sub: moving ? t('Typing works only while parked') : t('Opens the keyboard'), glyph: g.KEYS,
@@ -43,7 +53,28 @@ module.exports = function searchPage(o) {
         const recents = list.map((q, i) => ({ id: '::recent' + i, title: q, glyph: LENS, act: () => o.run(q) }));
         const clr = list.length ? [{ id: '::clear', title: t('Clear recent searches'), glyph: g.X, act: () => { clear(); o.changed(); } }] : [];
         const menu = { id: '::menu', title: t('Menu'), sub: t('Account, settings, logs'), glyph: g.ALL, act: o.menu };
-        const out = [{ title: t('Search'), items: [type, menu].concat(recents, clr), chan: true }];
+        const actions = [type];
+        if (model.can && model.can('remote') && o.remote) {
+            actions.push({ id: '::voice', title: label('Szukaj głosowo', 'Voice search'), sub: label('Siri lub dyktowanie w telefonie', 'Siri or phone dictation'), glyph: mic, act: () => o.remote(true) });
+            actions.push({ id: '::phone', title: label('Pilot pasażera', 'Passenger remote'), sub: label('Połącz przez QR', 'Pair via QR'), glyph: phone, act: () => o.remote(false) });
+        }
+        actions.push(menu);
+        const out = [{ title: t('Search'), items: actions, chan: true }];
+        const items = fav.map((q, i) => ({ id: '::fav' + i, title: q, glyph: star, act: () => o.run(q) }));
+        const current = model.q || list[0];
+        if (current) {
+            const saved = fav.some((q) => same(q, current));
+            items.unshift({ id: '::pin', title: saved ? label('Usuń z ulubionych', 'Remove favorite') : label('Dodaj do ulubionych', 'Add favorite'),
+                sub: current, glyph: saved ? g.X : star, act: () => {
+                    if (fav.some((q) => same(q, current))) fav = fav.filter((q) => !same(q, current));
+                    else if (fav.length >= MAX) return o.flash(label('Najpierw usuń jedną z 10 fraz', 'Remove one of 10 favorites first'));
+                    else fav.unshift(current);
+                    settings.set(favKey, fav.slice());
+                    o.changed();
+                } });
+        }
+        if (items.length) out.push({ title: label('Ulubione frazy', 'Favorite searches'), items, chan: true });
+        if (recents.length) out.push({ title: label('Ostatnie wyszukiwania', 'Recent searches'), items: recents.concat(clr), chan: true });
         // the last search: its results, or a line saying what became of it (no row of tiles under it)
         const q = model.q;
         if (model.searching) out.push({ title: o.message('Searching "{query}"...', { query: q }), items: [] });

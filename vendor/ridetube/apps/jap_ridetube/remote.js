@@ -19,7 +19,9 @@ const VID_RE = /^[\w-]{11}$/, Q_MAX = 200;
 const URL_RE = /^http:\/\/(\d{1,3}(?:\.\d{1,3}){3}):(\d{2,5})\/#[0-9a-f]{32}$/;
 
 module.exports = function remotePage(o) {
-    const { model, t, C, QR, H, W } = o;   // t: translate; o.message: a sentence with {values}; o.X0 per frame (fill)
+    const { model, t, C, QR, H, W } = o;
+    const voice = () => o.voice && o.voice();
+    const label = (pl, en) => o.lang && o.lang() === 'pl' ? pl : en;   // t: translate; o.message: a sentence with {values}; o.X0 per frame (fill)
     const LIT = { literal: true }, LITB = { literal: true, font: 'bold' };
     const st = { on: false, url: null, expires: 0, at: 0, error: null, asking: false };
     const page = {
@@ -54,7 +56,7 @@ module.exports = function remotePage(o) {
             const X0 = o.X0, TOP = o.TOP;
             if (!model.connected) return o.say(cv, o.OFF, o.OFF2);
             const bottom = H + (cv.own ? cv.extra : 0);
-            const tw = cv.text(t('Phone remote'), X0, TOP + 44, 30, '#ffffff', LITB);
+            const tw = cv.text(voice() ? label('Szukaj głosowo', 'Voice search') : t('Phone remote'), X0, TOP + 44, 30, '#ffffff', LITB);
             const head = st.asking ? t('Please wait...') : st.on ? t('Switched on') : t('Switched off');
             cv.text(o.fit(cv, head, 22, 600, LIT), X0 + tw + 18, TOP + 44, 22, st.on ? '#35d07f' : C.dim, LIT);
             let y = TOP + 100;
@@ -70,7 +72,7 @@ module.exports = function remotePage(o) {
                 const step = (s, size, color, bold) => { cv.text(o.fit(cv, s, size, W - x - 40, bold ? LITB : LIT), x, y, size, color, bold ? LITB : LIT); y += size + 20; };
                 step(t('1. Connect the phone to the car\'s Wi-Fi hotspot'), 32, C.text);
                 step(t('2. Scan this code with its camera'), 32, C.text);
-                step(t('3. Paste a YouTube link or type a search, then send'), 32, C.text);
+                step(voice() ? label('3. Dyktuj w polu pilota i wyślij lub użyj skrótu Siri', '3. Dictate in the remote and send, or use Siri Shortcuts') : t('3. Paste a YouTube link or type a search, then send'), 28, C.text);
                 if (!n) step(m[1] + ':' + m[2], 24, C.amber, true);
                 step(o.message('Address {address} · turns off by itself in {minutes} min', { address: m[1] + ':' + m[2], minutes: left }), 22, C.dim);
                 step(t('Anyone with this code can send videos while it is on'), 22, C.dim);
@@ -83,7 +85,7 @@ module.exports = function remotePage(o) {
                 button(cv, X0, bottom, t('Turn off'));
                 return undefined;
             }
-            line(t('A passenger\'s phone sends videos and searches to RideTube'), 30, C.text, true);
+            line(voice() ? label('Na postoju włącz pilot i sparuj telefon. Mikrofon jest w telefonie.', 'Pair while parked. Voice input uses your phone.') : t('A passenger\'s phone sends videos and searches to RideTube'), 30, C.text, true);
             t('The phone joins the car\'s Wi-Fi hotspot and scans a code shown here; the page comes from the car itself.').replace(/([;；])\s*/, '$1\n').split('\n').forEach((s) => line(s, 24, C.dim));
             // (the service's own words, in English: not in the catalogs)
             if (st.error) line(o.message('Could not turn it on: {error}', { error: st.error }), 24, '#ffb3b3');

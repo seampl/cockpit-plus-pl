@@ -1,0 +1,42 @@
+name: RideTube search preview
+on:
+  push:
+    branches: [test/ridetube-search-076]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: vendor/ridetube
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node test-search-preview.js
+          sh tools/check_node8.sh
+          node kit/tools/test_parked.js
+          python3 kit/tools/build.py --language en jap_ridetube
+          mkdir -p preview
+          python3 - <<'PY'
+          from tools.release import strip_sdk
+          import tarfile,json
+          name='jap_ridetube@0.7.6.tgz'
+          strip_sdk('dist/'+name,'preview/'+name,0)
+          with tarfile.open('preview/'+name) as t:
+              assert not any('oap-sdk' in p for p in t.getnames())
+              assert json.load(t.extractfile('package/package.json'))['version']=='0.7.6'
+              assert b'searchFavorites' in t.extractfile('package/javascript/search.js').read()
+          PY
+          cp RideTube.js SEARCH-PL.md preview/
+          cd preview
+          sha256sum *.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RideTube-0.7.6-preview
+          path: vendor/ridetube/preview/

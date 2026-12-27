@@ -180,7 +180,7 @@ mgu.run({
             show(m);
             if (backKey[m] && ctx.focus) ctx.focus(backKey[m]);
         }
-        let remote = null;   // the phone remote page (cap remote; below, with the other pages)
+        let remote = null, voiceHelp = false, remoteFromSearch = false;   // the phone remote page (cap remote; below, with the other pages)
         ctl.on('up', () => { model.setConnected(true); changed(); });
         ctl.on('down', () => { model.setConnected(false); if (remote) remote.down(); changed(); });
         ctl.on('msg', (m) => {
@@ -214,6 +214,14 @@ mgu.run({
         const flash = (text) => { note = { text, until: Date.now() + 4000 }; dirty = true; };
         let toResults = false;                       // a search just run: its results brought into view when they come
         const page = require('./search')({ settings, legacy: path.join(ctx.dataDir, 'recent.json'), model, t: translate, whole, message,
+            lang: getLanguage,
+            remote: (voice) => {
+                if (!remote || !model.can('remote')) return;
+                voiceHelp = voice;
+                remoteFromSearch = true;
+                remote.refresh();
+                show('remote');
+            },
             moving: () => noVideo(), type: () => typeSearch(true), run: (q) => search(q), menu: () => ui.open('MAIN'), flash,
             changed: () => { showSlots(); dirty = true; }, glyphs: () => ({ KEYS, ALL, X: (cv, x, y, c) => xGlyph(cv, x, y, 22, c) }) });
         let suggestions = SUGGEST.map(translate);
@@ -259,6 +267,7 @@ mgu.run({
         ui.onClick('BTN_HEALTH', () => { if (model.can('health')) { model.runHealth(); show('health'); ui.open('VIEW'); } });
         // 0.4.3 (cap remote): the phone remote page; pressed again there where the HMI runs the screen (no button drawn): on / off
         ui.onClick('BTN_REMOTE', () => {
+            voiceHelp = remoteFromSearch = false;
             if (!model.can('remote') || !remote) return;
             const hmiScreen = !(ctx.display && ctx.display.own && ctx.display.own());
             if (hmiScreen && mode === 'remote') remote.toggle(); else remote.refresh();
@@ -833,6 +842,7 @@ mgu.run({
         // edge (the rail): back to Subscriptions (a playlist's: to Playlists). Both put the controller back on the tile it left from
         if (ctx.onBack) ctx.onBack((edge) => {
             if (mode === 'player') { goBack(browse); return true; }
+            if (mode === 'remote' && remoteFromSearch) { remoteFromSearch = voiceHelp = false; goBack('results'); return true; }
             if (mode === 'channel' && edge) { goBack(chanFrom); return true; }
             if (mode === 'list' && edge) { goBack('pl'); return true; }
             // the question pages: as their Cancel (logs, Video while driving: the setting off) or OK (the clock warning)
@@ -1270,7 +1280,7 @@ mgu.run({
         let OFF = translate('The RideTube service (jap-ridetube-d) is not running');
         let OFF2 = translate('Install the RideTube service (jap-ridetube-d) from the MGU Store');
         PAGES.health = require('./health')({ model, say, fit, t: whole, message: whole, count, C, focus: () => focusKey, edge: () => (FILL ? RX === 0 : null), get X0() { return X0; }, get TOP() { return TOP; }, H, W, get OFF() { return OFF; }, get OFF2() { return OFF2; } });
-        remote = require('./remote')({ model, send: (o) => ctl.send(o), changed, lang: getLanguage, say, fit, t: whole, message: whole, C, QR, focus: () => focusKey, get X0() { return X0; }, get TOP() { return TOP; }, H, W, get OFF() { return OFF; }, get OFF2() { return OFF2; } });
+        remote = require('./remote')({ voice: () => voiceHelp, model, send: (o) => ctl.send(o), changed, lang: getLanguage, say, fit, t: whole, message: whole, C, QR, focus: () => focusKey, get X0() { return X0; }, get TOP() { return TOP; }, H, W, get OFF() { return OFF; }, get OFF2() { return OFF2; } });
         PAGES.remote = remote.draw;
         // a phone action, as a tap: a search shows its results, a video plays (the picture only as the parked rule allows)
         remote.onDo = (a) => { if (a.do === 'search') search(a.q, true); else play(a.id); changed(); };
@@ -1280,9 +1290,15 @@ mgu.run({
             if (!model.connected) return say(cv, OFF, OFF2);
             const jump = toResults && !model.searching && model.results.length > 0;
             if (!model.searching) toResults = false;
-            if (jump) vs('results').sy = HEAD_H + TILE_H + SHELF_GAP + 2;    // (row 1's top: layout's y 10 + row 0 - 8)
-            drawPage(cv, page.sections(shown));
-            const first = jump && focusKey && Object.keys(laid.where).find((k) => /^r:1:/.test(k));
+            const sections = page.sections(shown);
+            const row = jump && layout(sections).rows.find((r) => !r.chan && r.items.length);
+            if (row) vs('results').sy = Math.max(0, row.y - 8);
+            else if (jump) vs('results').sy = 0;
+            drawPage(cv, sections);
+            const first = row && focusKey && Object.keys(laid.where).find((k) => {
+                const w = laid.where[k];
+                return !laid.rows[w.ri].chan && w.i === 0;
+            });
             if (first && ctx.focus) setImmediate(() => ctx.focus(first));
         }
         function drawFeed(cv, which) {
