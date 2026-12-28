@@ -1,0 +1,18 @@
+[Unit]
+Description=BMW Mic Explorer local test service
+RequiresMountsFor=/var/opt
+After=local-fs.target
+
+[Service]
+Type=simple
+RuntimeDirectory=seampl-mic
+RuntimeDirectoryMode=0755
+ExecStart=/var/opt/mgu-python/current/bin/python3 -I -B /var/opt/seampl-mic/current/mic.py
+Restart=on-failure
+RestartSec=4
+LimitCORE=1
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

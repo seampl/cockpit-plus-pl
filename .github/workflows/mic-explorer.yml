@@ -1,0 +1,46 @@
+name: BMW Mic Explorer preview
+on:
+  push:
+    branches: [test/mic-explorer-010]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/checkout@v4
+        with:
+          repository: robertnisipeanu/mgu-store
+          ref: 5b367ff8b33caca82a00715eb9af537aa19e228d
+          path: packer
+          persist-credentials: false
+      - name: Test capture, control and playback
+        working-directory: mic
+        run: |
+          python3 -B test_mic.py -v
+          node test.js
+          node --check app/audio.js
+      - name: Build app
+        working-directory: vendor/ridetube
+        run: |
+          cp -r ../../mic/app apps/seampl_mic
+          mkdir oap-sdk
+          echo 'module.exports = {};' > oap-sdk/index.js
+          echo '{"name":"oap-sdk","version":"0.0.0","main":"index.js","private":true}' > oap-sdk/package.json
+          python3 kit/tools/build.py --language en seampl_mic
+      - name: Build service and validate USB catalog
+        run: |
+          SOURCE_DATE_EPOCH=0 node packer/deploy/hu artifact "$PWD/mic/tool" --out "$PWD/mic/tool/dist"
+          python3 mic/catalog.py
+          cp mic/README.md build/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BMW-Mic-Explorer-0.1.0-USB
+          path: build/
+          if-no-files-found: error

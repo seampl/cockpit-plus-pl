@@ -1,0 +1,73 @@
+{
+  "id": "seampl_mic",
+  "title": "BMW Mic Explorer",
+  "description": "Test mikrofonów SmartX, poziomów audio i przycisku głosowego. Próbka 3 s tylko na żądanie.",
+  "version": "0.1.0",
+  "vendor": "custom",
+  "license": "GPL-3.0-or-later",
+  "loggingId": "SMIC",
+  "iconGlyph": "ME",
+  "signals": {
+    "org.genivi.am.commandinterface.CommandControl": {
+      "_instances": "1",
+      "_methods": [
+        "getListMainSources",
+        "getListMainSinks",
+        "getListMainConnections",
+        "connect",
+        "disconnect"
+      ],
+      "_optional": "Audio routing"
+    },
+    "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {
+      "_instances": [
+        "OapGenericOverlay"
+      ],
+      "playerState": "r",
+      "currentItemTime": "r",
+      "_methods": [
+        "playFile",
+        "sendButtonEvent"
+      ],
+      "_optional": "BMW audio player"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "statusCarSpeed2": "rs"
+    },
+    "de.bmw.infotainment.controlelements.SteeringWheelPushButton": {
+      "statusPTTButton1": "rs",
+      "_optional": "PTT"
+    }
+  },
+  "screens": [
+    {
+      "name": "VIEW",
+      "kind": "canvas",
+      "title": "BMW Mic Explorer",
+      "hmi": false,
+      "buttons": [
+        [
+          "BTN_SCAN",
+          "Wykryj"
+        ],
+        [
+          "BTN_NEXT",
+          "Profil"
+        ],
+        [
+          "BTN_REC",
+          "Nagraj / Stop"
+        ],
+        [
+          "BTN_PLAY",
+          "Odsłuch"
+        ],
+        [
+          "BTN_CLEAR",
+          "Wyczyść"
+        ]
+      ]
+    }
+  ],
+  "settings": []
+}

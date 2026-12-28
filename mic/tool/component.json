@@ -1,0 +1,10 @@
+{
+  "id":"seampl-mic","kind":"tool","title":"BMW Mic Explorer Service","version":"0.1.0",
+  "description":"Lokalny pomiar SmartX na żądanie. Bez dostępu do sieci.",
+  "license":"GPL-3.0-or-later","mguHmi":["ID7"],"uninstallable":true,
+  "requires":{"mgu-deploy":"0.7.11","mgu-python":"1.0.2"},
+  "files":[{"path":"mic.py","mode":"0644"}],
+  "units":[{"name":"seampl-mic.service"}],
+  "enable":[{"unit":"seampl-mic.service","target":"multi-user.target"}],
+  "recmgr":["seampl-mic"],"restart":["seampl-mic.service"]
+}
