@@ -80,5 +80,6 @@ jobs:
           mkdir -p check
           gh release download catalog --pattern catalog.json --dir check
           cmp backup/catalog.json check/catalog.json
-          gh release create ridetube-personal-v0.7.7 rt-owned/*.tgz rt-owned/catalog.json rt-owned/ridetube-build-report.json backup/catalog.json#previous-catalog.json --target "$GITHUB_SHA" --prerelease --title "RideTube PL 0.7.7 — test własny" --notes "Aplikacja i usługa zbudowane ze źródeł vendor/ridetube. Oryginał GPL-3.0-or-later: https://github.com/JustAnotherPU/ridetube/commit/e6eee28. Źródła i skrypt kompilacji: commit tego wydania. Node.js 22.23.4: przypięty oryginalny pakiet runtime, hostowany tutaj; źródła: https://github.com/nodejs/node/tree/v22.23.4. Test na postoju; zachowane lokalne rozszerzenia wyszukiwania."
+          cp backup/catalog.json backup/previous-catalog.json
+          gh release create ridetube-personal-v0.7.7 rt-owned/*.tgz rt-owned/catalog.json rt-owned/ridetube-build-report.json backup/previous-catalog.json --target "$GITHUB_SHA" --prerelease --title "RideTube PL 0.7.7 — test własny" --notes "Aplikacja i usługa zbudowane ze źródeł vendor/ridetube. Oryginał GPL-3.0-or-later: https://github.com/JustAnotherPU/ridetube/commit/e6eee28. Źródła i skrypt kompilacji: commit tego wydania. Node.js 22.23.4: przypięty oryginalny pakiet runtime, hostowany tutaj; źródła: https://github.com/nodejs/node/tree/v22.23.4. Test na postoju; zachowane lokalne rozszerzenia wyszukiwania."
           gh release upload catalog rt-owned/catalog.json --clobber
