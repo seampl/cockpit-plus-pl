@@ -7,7 +7,9 @@
       "title": "Cockpit+ FullView Companion",
       "description": "Keeps legacy waze-on-cluster 2.x forks in pure FullView mode without overlapping C++ pods cleanly and reversibly",
       "version": "1.1.0",
-      "mguHmi": ["ID7"],
+      "mguHmi": [
+        "ID7"
+      ],
       "path": "tools/cockpit-fullview"
     },
     {
@@ -16,7 +18,9 @@
       "title": "Cockpit+",
       "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Version 0.9.37 adds adjustable feathered speed and right-widget backgrounds, configurable total mileage font size, dynamic trip mode labels (Since Start / Individual / Refuel / Charge / Ex Factory) from head-unit ResetLogic, flicker-free BC widget switching, and multi-source Media widget support for CarPlay, Android Auto, Bluetooth, USB, and FM/DAB Radio.",
       "version": "0.9.37",
-      "mguHmi": ["ID7"],
+      "mguHmi": [
+        "ID7"
+      ],
       "path": "apps/id7_cockpit_plus",
       "requires": {
         "cluster-render": "2.9.11",
@@ -26,7 +30,14 @@
       "icon": "apps/id7_cockpit_plus/icon.png",
       "build": {
         "python": "vendor/cauliflowermossgrape-idrive7-apps/kit/tools/build.py",
-        "args": ["--app-root", ".", "--language", "en", "--omit-sdk", "{id}"],
+        "args": [
+          "--app-root",
+          ".",
+          "--language",
+          "en",
+          "--omit-sdk",
+          "{id}"
+        ],
         "output": "dist/{id}@{version}.tgz"
       },
       "texts": {
@@ -34,6 +45,43 @@
           "title": "Cockpit+",
           "description": "Cockpit+ dla BMW iDrive 7 oferuje nawigację FullView, konfigurowalne widżety zestawu wskaźników i HUD. Wersja 0.9.37 dodaje regulowane rozmyte tła prędkościomierza i prawego widżetu, wybór większej czcionki przebiegu całkowitego, dynamiczną etykietę trybu podróży (Od początku jazdy / Wybrany moment / Tankowanie / Od ładowania / Od fabryki), przełączanie kart BC bez migotania oraz obsługę wielu źródeł w widżecie Media (CarPlay, Android Auto, Bluetooth, USB i Radio FM/DAB)."
         }
+      }
+    },
+    {
+      "id": "seampl-mic",
+      "kind": "tool",
+      "path": "mic/tool",
+      "version": "0.1.0",
+      "title": "BMW Mic Explorer Service",
+      "mguHmi": [
+        "ID7"
+      ]
+    },
+    {
+      "id": "seampl_mic",
+      "kind": "app",
+      "path": "mic/app",
+      "manifest": "app.json",
+      "version": "0.1.0",
+      "title": "BMW Mic Explorer",
+      "mguHmi": [
+        "ID7"
+      ],
+      "requires": {
+        "seampl-mic": "0.1.0",
+        "mgu-render": "0.6.11",
+        "mgu-inputgate": "1.0.0"
+      },
+      "build": {
+        "python": "mic/build_unit.py",
+        "args": [],
+        "sdk": "vendor/ridetube/oap-sdk",
+        "output": "vendor/ridetube/dist/{id}@{version}.tgz",
+        "shared": [
+          "vendor/ridetube/kit",
+          "vendor/ridetube/LICENSE",
+          "vendor/ridetube/THIRD_PARTY_LICENSES"
+        ]
       }
     }
   ]

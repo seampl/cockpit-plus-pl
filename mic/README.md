@@ -4,6 +4,10 @@ Wersja diagnostyczna. Brak rozpoznawania słów i połączeń sieciowych. Narzę
 
 ## Instalacja na postoju
 
+W MGU Store wybierz Sources → seampl/cockpit-plus-pl → Releases. Po odświeżeniu wybierz BMW Mic Explorer. Alternatywnie użyj kanału Branch i gałęzi test/mic-explorer-010. Wybierz jedno źródło instalacji.
+
+## Instalacja z USB
+
 Rozpakuj ZIP. Skopiuj folder mgu-repo do katalogu głównego pendrive’a. Po podłączeniu w MGU Store wybierz Sources, All sources, BMW Mic Explorer i instalację wraz z BMW Mic Explorer Service. Wymagane są także mgu-deploy 0.7.11, mgu-python 1.0.2, mgu-render 0.6.11 oraz mgu-inputgate 1.0.0 lub nowsze z dotychczasowych źródeł. Jeżeli Store zgłasza oczekujący restart, wykonaj go na postoju.
 
 ## Pierwszy test
