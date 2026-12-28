@@ -1,45 +1,84 @@
-name: RideTube search preview
+name: Build and publish independent RideTube
 on:
   push:
-    branches: [test/ridetube-search-076]
+    branches:
+      - test/ridetube-search-076
+    paths:
+      - 'vendor/ridetube/**'
+      - 'test/ridetube-local-build/**'
+      - '.github/workflows/ridetube-search.yml'
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: personal-catalog-publish
+  cancel-in-progress: false
 jobs:
-  package:
+  build:
+    if: github.repository == 'seampl/cockpit-plus-pl' && github.ref == 'refs/heads/test/ridetube-search-076'
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: vendor/ridetube
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          persist-credentials: false
+          python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: |
-          node test-search-preview.js
+      - name: Verify source snapshot and catalog tests
+        run: |
+          cd test/ridetube-local-build
+          python3 -m unittest -v test_build
+      - name: Prepare app and service source
+        run: |
+          mkdir -p work
+          python3 test/ridetube-local-build/build.py prepare --source vendor/ridetube --work work/ridetube
+          git clone --quiet --no-checkout https://github.com/robertnisipeanu/mgu-store.git work/mgu-store
+          git -C work/mgu-store checkout --quiet --detach 5b367ff8b33caca82a00715eb9af537aa19e228d
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Build app from our source
+        working-directory: work/ridetube
+        run: |
+          python3 kit/tools/build.py --language en jap_ridetube
           sh tools/check_node8.sh
           node kit/tools/test_parked.js
-          mkdir oap-sdk
-          echo 'module.exports = {};' > oap-sdk/index.js
-          echo '{"name":"oap-sdk","version":"0.0.0","main":"index.js","private":true}' > oap-sdk/package.json
-          python3 kit/tools/build.py --language en jap_ridetube
-          mkdir -p preview
-          python3 - <<'PY'
-          from tools.release import strip_sdk
-          import tarfile,json
-          name='jap_ridetube@0.7.6.tgz'
-          strip_sdk('dist/'+name,'preview/'+name,0)
-          with tarfile.open('preview/'+name) as t:
-              assert not any('oap-sdk' in p for p in t.getnames())
-              assert json.load(t.extractfile('package/package.json'))['version']=='0.7.6'
-              assert b'searchFavorites' in t.extractfile('package/javascript/search.js').read()
-          PY
-          cp RideTube.js SEARCH-PL.md preview/
-          cd preview
-          sha256sum *.tgz
+          node test-search-preview.js
+          node kit/tools/test_ridetube.js
+      - name: Build and test decoder
+        working-directory: work/ridetube
+        run: |
+          make -C native/ytdec test
+          for n in 1 2 3; do
+            if make -C native/ytdec target; then exit 0; fi
+            test "$n" -lt 3 || exit 1
+            sleep 5
+          done
+      - name: Build and test service
+        working-directory: work/ridetube/native/jap-ridetube-d
+        run: |
+          export MGU_STORE="$GITHUB_WORKSPACE/work/mgu-store"
+          export PYTHON=python3.12 SOURCE_DATE_EPOCH=0
+          sh build.sh
+      - name: Assemble owned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p backup
+          gh release download catalog --pattern catalog.json --dir backup
+          python3 test/ridetube-local-build/build.py finalize --work work/ridetube --current backup/catalog.json --out rt-owned --repo "$GITHUB_REPOSITORY"
       - uses: actions/upload-artifact@v4
         with:
-          name: RideTube-0.7.6-preview
-          path: vendor/ridetube/preview/
+          name: independent-ridetube-and-previous-catalog
+          path: |
+            rt-owned/
+            backup/catalog.json
+      - name: Publish isolated test release and switch catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p check
+          gh release download catalog --pattern catalog.json --dir check
+          cmp backup/catalog.json check/catalog.json
+          gh release create ridetube-personal-v0.7.7 rt-owned/*.tgz rt-owned/catalog.json rt-owned/ridetube-build-report.json backup/catalog.json#previous-catalog.json --target "$GITHUB_SHA" --prerelease --title "RideTube PL 0.7.7 — test własny" --notes "Aplikacja i usługa zbudowane ze źródeł vendor/ridetube. Oryginał GPL-3.0-or-later: https://github.com/JustAnotherPU/ridetube/commit/e6eee28. Źródła i skrypt kompilacji: commit tego wydania. Node.js 22.23.4: przypięty oryginalny pakiet runtime, hostowany tutaj; źródła: https://github.com/nodejs/node/tree/v22.23.4. Test na postoju; zachowane lokalne rozszerzenia wyszukiwania."
+          gh release upload catalog rt-owned/catalog.json --clobber

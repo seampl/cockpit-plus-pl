@@ -50,6 +50,7 @@ if (args[0] === 'captions') {
 }
 if (args[0] === 'extract') {
     fs.writeFileSync(ctl + '.extract', JSON.stringify({ argv: args, served: served }));
+    if (fs.existsSync(ctl + '.extracterr')) return say({ ev: 'error', msg: fs.readFileSync(ctl + '.extracterr', 'utf8') });   // <ctl>.extracterr: that error
     setTimeout(() => { fs.mkdirSync(path.dirname(dir), { recursive: true }); fs.writeFileSync(dir, JSON.stringify({ id: id })); say({ ev: 'info', id: id }); }, 150);
     return;
 }

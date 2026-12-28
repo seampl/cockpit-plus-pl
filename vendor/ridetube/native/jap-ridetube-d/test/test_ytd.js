@@ -470,6 +470,42 @@ async function main() {
         await c.waitFor((x) => x.ev === 'state' && x.state === 'idle');
     });
 
+    // RG5PU8, C82BLP 2026-12-18: the car held the sound, ytdec's own clock ran on, and the picture came back that far ahead
+    await t('no time from the player (the car holds the sound): the picture waits at its last one, goes on at the next', async () => {
+        const gap = d.opts.tickGapMaxMs;
+        const ins = () => ytdecLines().map((l) => l.split(' ').slice(1).join(' ')).filter((l) => /^in (pause|resume|clock|video|seek)/.test(l)).map((l) => l.replace(/^(in clock \d+) .*/, '$1'));
+        fs.writeFileSync(ytlog, ''); setMode('ok');
+        d.opts.tickGapMaxMs = 300;
+        try {
+            await playing();
+            tick(20000);
+            await waitUntil(() => ins().indexOf('in pause') >= 0);
+            c.send({ cmd: 'video', on: false });
+            await sleep(1200);   // the timer again: held once
+            c.send({ cmd: 'video', on: true });
+            await waitUntil(() => ins().indexOf('in video 1') >= 0);
+            assert.strictEqual(d.clockNow(), 20000);
+            c.send({ cmd: 'fill', on: !d.cur.fill });   // a new ytdec meanwhile: there, and waiting too
+            await waitUntil(() => ytdecLines().filter((l) => / argv /.test(l)).length === 2 && ins().filter((l) => l === 'in pause').length === 2);
+            tick(20100);
+            await waitUntil(() => ins().indexOf('in clock 20100') >= 0);
+            assert.deepStrictEqual(ins(), ['in clock 20000', 'in clock 20000', 'in pause', 'in video 0', 'in video 1', 'in seek 20000', 'in pause', 'in resume', 'in clock 20100']);
+            assert.strictEqual(d.pictureHeld, false);
+            // a seek of ours not landed yet, or the video's end: the car holds nothing
+            d.lastTickAt = Date.now() - 1000; d.settle = { ms: 20100, until: Date.now() + 3000 };
+            d.holdPicture();
+            assert.strictEqual(d.pictureHeld, false, 'settling');
+            d.settle = null; d.eof = true;
+            d.holdPicture();
+            assert.strictEqual(d.pictureHeld, false, 'at the end');
+            d.ytdecSeek(20100);   // back from the end
+            d.holdPicture();
+            assert.strictEqual(d.pictureHeld, true, 'else held');
+        } finally { d.opts.tickGapMaxMs = gap; }
+        c.send({ cmd: 'stop' });
+        await c.waitFor((x) => x.ev === 'state' && x.state === 'idle');
+    });
+
     await t('no decoded frames for the watchdog period of audio played -> child restarted', async () => {
         fs.writeFileSync(ytlog, ''); setMode('stall');
         await playing();
@@ -1240,6 +1276,73 @@ async function main() {
         d.opts.spare = false;
         d.keepWarm();
         assert.strictEqual(d.spare, null, 'spare off: killed');
+    });
+
+    await t('YouTube refuses the connection as a bot: said in the log, no prefetch for botHoldMs; a play that works ends it', async () => {
+        const BOT = "YouTube is blocking this connection as a bot: try another network (Wi-Fi or another phone)";
+        const n = logs.length;
+        d.opts.spare = true;
+        d.botUntil = 0;
+        try {
+            fs.writeFileSync(ctl + '.extracterr', BOT);
+            d.prefetch('BotBotBot01');
+            assert.ok(d.extracting);
+            await waitUntil(() => !d.extracting && d.botUntil > Date.now());
+            assert.ok(logs.slice(n).indexOf('prefetch BotBotBot01: ' + BOT) >= 0, logs.slice(n).join('|'));
+            d.prefetch('BotBotBot02');
+            assert.strictEqual(d.extracting, null, 'not asked');
+            fs.unlinkSync(ctl + '.extracterr');
+            fs.writeFileSync(ctl, '');
+            await fetchPlay('BotBotBot03');                         // what the user plays is still asked for
+            assert.strictEqual(d.botUntil, 0);
+            c.send({ cmd: 'stop' });
+            await c.waitFor((x) => x.ev === 'state' && x.state === 'idle');
+            fs.writeFileSync(ctl, 'err:' + BOT);
+            c.clear();
+            c.send({ cmd: 'play', id: 'BotBotBot04', rect: '1280x720' });
+            assert.strictEqual((await c.waitFor((x) => x.ev === 'error' && x.msg.indexOf(BOT) >= 0)).offline, true, 'the app points to the downloads');
+            assert.ok(d.botUntil > Date.now(), 'a refused play too');
+        } finally { d.opts.spare = false; d.keepWarm(); d.botUntil = 0; fs.writeFileSync(ctl, ''); rmrf(ctl + '.extracterr'); }
+    });
+
+    await t('another connection than the one YouTube refused: the hold ends and the app is told once; a renewal, a first look or no refusal: nothing', async () => {
+        const lease = path.join(tmp, 'net.json'), was = d.opts.leaseFile, wasProxy = d.proxySetting;
+        const put = (o) => fs.writeFileSync(lease, JSON.stringify(Object.assign({ interface: 'wlan0', ip: '172.20.10.4', router: '172.20.10.1', dns: ['1.1.1.1'], updated: 'a' }, o)));
+        const told = () => c.evs.filter((x) => x.ev === 'net_changed').length;
+        const look = async (n, why) => { d.netTick(); await sleep(60); assert.strictEqual(told(), n, why); };
+        const refuse = () => { d.botUntil = 0; d.botRefused('YouTube is blocking this connection as a bot'); };
+        d.opts.leaseFile = lease; d.netSeen = undefined; d.botBackAt = 0; c.clear();
+        const n = logs.length;
+        try {
+            put(); refuse();
+            assert.ok(logs.slice(n).some((l) => /refuses this connection \(an iPhone hotspot\)$/.test(l)), logs.slice(n).join('|'));
+            await look(0, 'just refused');
+            d.netSeen = undefined;
+            await look(0, 'the first look');
+            d.netSeen = ''; refuse();
+            await look(0, 'the lease came and was refused between two looks: the same connection');
+            assert.ok(d.botUntil > Date.now(), 'refused between two looks: held');
+            put({ updated: 'b', dns: ['8.8.8.8'] });
+            await look(0, 'a renewal');
+            assert.ok(d.botUntil > Date.now(), 'still held');
+            fs.unlinkSync(lease);
+            await look(0, 'gone: nothing to ask on');
+            assert.ok(d.botUntil > Date.now(), 'gone: still held');
+            put();
+            await look(1, 'gone and back');
+            assert.strictEqual(d.botUntil, 0, 'the hold ended');
+            refuse(); fs.unlinkSync(lease); d.netTick(); put();
+            await look(1, 'refused again, gone and back again: not asked at every flap');
+            assert.ok(d.botUntil > Date.now(), 'a flap: still held');
+            d.botUntil = 0;
+            put({ ip: '192.168.1.7', router: '192.168.1.1' });
+            await look(1, 'no refusal: not told');
+            refuse(); put({ ip: '10.0.0.7', router: '10.0.0.1' });
+            await look(2, 'another network');
+            refuse(); d.proxySetting = function () { this.proxyKey = 'other'; return null; };
+            await look(3, 'another proxy setting');
+            assert.ok(!logs.slice(n).some((l) => /network: .*\d+\.\d+\.\d+/.test(l)), 'no address in the log');
+        } finally { d.proxySetting = wasProxy; d.proxyKey = undefined; d.opts.leaseFile = was; d.netSeen = undefined; d.botUntil = 0; d.botBackAt = 0; rmrf(lease); }
     });
 
     await t('extras: chapters + SponsorBlock (hashed prefix, cached), a segment skipped once; position kept, resumed', async () => {
@@ -5392,6 +5495,24 @@ async function main() {
             assert.strictEqual(has(/^download NETVIDEO001: .*HTTP Error 429: Too Many Requests \(1\/3\)$/), 1, 'counted, tried 3 times: not given up as an age check');
             send({ cmd: 'remove', id: 'NETVIDEO001' });
             await lib((x) => !x.some((y) => y.id === 'NETVIDEO001'));
+        });
+
+        await t('downloads: YouTube refusing the connection: not counted, kept, the queue waits (no next one asked); then both come', async () => {
+            const BOT = "YouTube is blocking this connection as a bot: try another network (Wi-Fi or another phone)";
+            try {
+                fs.writeFileSync(dctl, 'err:' + BOT);
+                send({ cmd: 'download', id: 'BOTVIDEO001' });
+                send({ cmd: 'download', id: 'BOTVIDEO002' });
+                await waitUntil(() => has(/^download BOTVIDEO001: YouTube is blocking .* - waiting$/) === 1);
+                await sleep(400);
+                assert.strictEqual(has(/^download BOTVIDEO00[12]: started$/), 1, 'one refusal, not one per video');
+                assert.ok(!item('BOTVIDEO001').error && !marker('BOTVIDEO001').failed && !(dd.dlFails || {}).BOTVIDEO001, 'not given up');
+                fs.writeFileSync(dctl, 'done');
+                dd.botUntil = 0;
+                await ready('BOTVIDEO001');
+                await ready('BOTVIDEO002');
+            } finally { dd.botUntil = 0; fs.writeFileSync(dctl, 'done'); }
+            for (const id of ['BOTVIDEO001', 'BOTVIDEO002']) { send({ cmd: 'remove', id: id }); await lib((x) => !x.some((y) => y.id === id)); }
         });
 
         await t('downloads: after a reboot a cut one (.part files) is fetched again from scratch; done ones stay ready', async () => {

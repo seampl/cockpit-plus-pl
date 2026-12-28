@@ -112,7 +112,7 @@ def clock_wrong(e):
     return "Wrong head unit clock (" + time.strftime('%Y-%m-%d', time.gmtime()) + "): set the car's date and time"
 
 
-BOT_MSG = "YouTube is blocking this connection as a bot: try another network, such as the phone's hotspot"
+BOT_MSG = "YouTube is blocking this connection as a bot: try another network (Wi-Fi or another phone)"
 
 
 def bot_check(e):
@@ -1836,8 +1836,8 @@ def extract_once(yt_dlp, a, url):
             if usable(info, a.avc1):
                 info['rt_captions'] = _caption_tracks.pop(info.get('id'), [])
                 return info
-        except Exception:  # noqa: BLE001 - fall back to the default clients
-            pass
+        except Exception as e:  # noqa: BLE001 - fall back to the default clients
+            print(f'lookup {",".join(PLAYER_CLIENTS)}: {bot_check(e) or type(e).__name__}', file=sys.stderr, flush=True)
     info = yt_dlp.YoutubeDL(ydl_params(a, None)).extract_info(url, download=False, process=False)
     # in info, so it travels with --info and stream-info.json (fetch then never runs the extractor)
     info['rt_captions'] = _caption_tracks.pop(info.get('id'), [])

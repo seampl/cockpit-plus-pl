@@ -671,6 +671,38 @@ async function appFrames() {
         assert.strictEqual(d.cmds('play').slice(-1)[0].quality, 'auto', 'the Video quality setting goes with each play');
         assert.strictEqual(d.cmds('play').slice(-1)[0].noUpscale, true, 'frames at the video\'s own size (service 0.5.6 --no-upscale)');
         assert.deepStrictEqual(d.cmds('play').slice(-1)[0].skip, ['sponsor', 'selfpromo', 'interaction', 'intro'], 'and the SponsorBlock categories skipped');
+        // YouTube refused the connection, the car is on another one: that video again by itself, once until it plays
+        const BOT = 'fetch: YouTube is blocking this connection as a bot: try another network (Wi-Fi or another phone)';
+        const failed = (msg) => { d.send({ ev: 'state', state: 'error', id: 'aaa', title: 'Song' }); d.send({ ev: 'error', msg, offline: true }); };
+        const plays = () => d.cmds('play').length;
+        let nBot = plays();
+        failed('fetch: boom'); d.send({ ev: 'net_changed' }); await sleep(200);
+        assert.strictEqual(plays(), nBot, 'another error: left alone');
+        failed(BOT); d.send({ ev: 'net_changed' });
+        await until(() => plays() === nBot + 1, 2000, 'played again on the other connection');
+        assert.strictEqual(d.cmds('play').slice(-1)[0].id, 'aaa');
+        failed(BOT); d.send({ ev: 'net_changed' }); await sleep(200);
+        assert.strictEqual(plays(), nBot + 1, 'refused there too: no loop');
+        d.send({ ev: 'state', state: 'playing', id: 'aaa', title: 'Song' }); d.send({ ev: 'net_changed' }); await sleep(200);
+        assert.strictEqual(plays(), nBot + 1, 'playing: left alone');
+        failed(BOT); d.send({ ev: 'net_changed' });
+        await until(() => plays() === nBot + 2, 2000, 'it had played since: once more');
+        const fresh = () => { d.send({ ev: 'state', state: 'playing', id: 'aaa', title: 'Song' }); failed(BOT); };
+        fresh(); await sleep(200);
+        const now = Date.now;
+        Date.now = () => now() + 121000;
+        try { d.send({ ev: 'net_changed' }); await sleep(200); } finally { Date.now = now; }
+        assert.strictEqual(plays(), nBot + 2, 'an error over 2 minutes old: left alone');
+        hu.handlers.BTN_LIST();
+        fresh(); d.send({ ev: 'net_changed' }); await sleep(200);
+        assert.strictEqual(plays(), nBot + 2, 'on another page: left alone');
+        hu.handlers.BTN_NOW();
+        const seen = hu.ui.isVisible;
+        hu.ui.isVisible = () => false;
+        try { fresh(); d.send({ ev: 'net_changed' }); await sleep(200); } finally { hu.ui.isVisible = seen; }
+        assert.strictEqual(plays(), nBot + 2, 'the app not on the screen: left alone');
+        fresh(); d.send({ ev: 'net_changed' });
+        await until(() => plays() === nBot + 3, 2000, 'back on the player: played again');
         d.send({ ev: 'state', state: 'playing', id: 'aaa', title: 'Song' }); d.send({ ev: 'time', elapsed: 21000, total: 200000 });
         speedH({ speedVehicleCentreOfGravity: 0 });
         await sleep(300); await hu.loopFn();

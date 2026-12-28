@@ -185,6 +185,7 @@
   "Resumed at {time}": "已从 {time} 继续播放",
   "Start over": "从头播放",
   "Live videos can't be played yet": "暂不支持播放直播视频",
+  "YouTube is blocking this connection as a bot: try another network (Wi-Fi or another phone)": "YouTube 拒绝了此连接：请换用其他网络（Wi-Fi 或其他手机）",
   "LIVE": "直播",
   "like & subscribe reminder": "点赞与订阅提醒",
   "Checking...": "正在检查...",

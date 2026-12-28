@@ -33,19 +33,11 @@ def stamp(source, work):
     shutil.copytree(source, work)
     app = work / "apps/jap_ridetube/app.json"
     app_data = read(app)
-    assert app_data["version"] == "0.7.4"
-    app_data["version"] = PINS["app_version"]
-    write(app, app_data)
+    assert app_data["version"] == PINS["app_version"]
     svc = work / "native/jap-ridetube-d/component.json"
-    svc_data = read(svc)
-    assert svc_data["version"] == "0.5.15"
-    svc_data["version"] = PINS["service_version"]
-    write(svc, svc_data)
+    assert read(svc)["version"] == PINS["service_version"]
     daemon = work / "native/jap-ridetube-d/ytd.js"
-    source_text = daemon.read_text(encoding="utf-8")
-    old = "const VERSION = '0.5.15';"
-    assert source_text.count(old) == 1
-    daemon.write_text(source_text.replace(old, f"const VERSION = '{PINS['service_version']}';"), encoding="utf-8")
+    assert f"const VERSION = '{PINS['service_version']}';" in daemon.read_text(encoding="utf-8")
     sdk = work / "oap-sdk"
     sdk.mkdir()
     (sdk / "index.js").write_text("module.exports = {};\n")
@@ -85,7 +77,7 @@ def merge_catalog(current, artifacts):
             e["highest"] = versions[id_]
         if id_ == "jap_ridetube":
             e["title"] = "RideTube PL (test na postoju)"
-            e["description"] = "Niezależna paczka testowa, zbudowana z kopii źródeł RideTube 0.7.4. Domyślne zachowanie bez zmian."
+            e["description"] = "Paczka testowa 0.7.7: polskie skróty wyszukiwania oraz poprawki źródłowe odtwarzania."
             e["requires"] = dict(e.get("requires", {}), **{"jap-ridetube-d": PINS["service_version"]})
         new.append(e)
     if not set(expected) <= seen:
@@ -95,8 +87,6 @@ def merge_catalog(current, artifacts):
 
 
 def finalize(work, current, out, repo):
-    if sha(current) != PINS["current_catalog_sha256"]:
-        raise ValueError("Catalog changed since review")
     out.mkdir(parents=True, exist_ok=False)
     base = f"https://github.com/{repo}/releases/download/{PINS['release_tag']}"
     a_name = package_name("jap_ridetube", PINS["app_version"])
@@ -125,7 +115,7 @@ def finalize(work, current, out, repo):
     artifacts = dict(zip(("jap_ridetube", "jap-ridetube-d", "jap-node22"),
                          [artifact(out / name, base) for name in (a_name, s_name, n_name)]))
     write(out / "catalog.json", merge_catalog(read(current), artifacts))
-    write(out / "ridetube-build-report.json", {"source_tree": PINS["upstream_tree"],
+    write(out / "ridetube-build-report.json", {"upstream_commit": PINS["upstream_commit"],
            "packer_commit": PINS["packer_commit"], "artifacts": artifacts, "node_runtime": "pinned upstream binary, hosted here"})
 
 

@@ -137,6 +137,7 @@
   "Resumed at {time}": "Ripreso da {time}",
   "Start over": "Ricomincia",
   "Live videos can't be played yet": "Video live non ancora supportati",
+  "YouTube is blocking this connection as a bot: try another network (Wi-Fi or another phone)": "YouTube blocca questa connessione: prova un'altra rete (Wi-Fi o altro telefono)",
   "LIVE": "LIVE",
   "12 V battery at {soc} % - paused. Start the car to keep watching": "Batteria 12 V al {soc} % - in pausa. Avvia l'auto per continuare",
   "12 V battery at {soc} % - it pauses at {limit} %": "Batteria 12 V al {soc} % - pausa al {limit} %",

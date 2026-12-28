@@ -228,6 +228,11 @@ Daemon → app:
   the driver.
 - `{"ev":"clock","clock":"2026-10-13"|null}`: the clock went wrong, or right again (`null`), after `hello`. Checked at
   each fetch, lookup, request and health check.
+- `{"ev":"net_changed"}`: the car is on another connection than the one YouTube refused as a bot (the lease's interface,
+  address or router, a lease gone and back, the proxy setting; looked at every 5 s; sent only while that refusal's 10-minute
+  hold lasts). The hold ends and the queued downloads go on; the app plays the refused video again, once,
+  if its error is on the screen and under 2 minutes old. The refused connection gone and back with the same address counts
+  once per 10 minutes.
 - `{"ev":"state","state":"idle|preparing|playing|paused|ended|error","pct","id","title","buffering"}`; with cap
   `stream`, `"stored":"ram|flash"` too while a video is loaded: where it is held (below, "Videos in RAM").
 - `{"ev":"time","elapsed","total"}` (ms, ≤ 4/s).
