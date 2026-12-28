@@ -2070,15 +2070,18 @@ function wp10Unit() {
     const page = require('../../apps/jap_ridetube/search')({ settings, legacy, model, t: id, whole: id, message: (k, v) => k.replace(/\{(\w+)\}/g, (_, n) => v[n]),
         moving: () => moving, type: () => typed++, run: (q) => ran.push(q), menu: () => ran.push('MENU'), flash: (s) => flashed.push(s), changed: () => changed++, glyphs: () => ({ KEYS: X, ALL: X, X }) });
     assert.deepStrictEqual([page.list(), store.recent], [['old one', 'old two'], ['old one', 'old two']], '0.4\'s recent.json taken over once (bad rows dropped), into the settings');
-    const ids = () => page.sections((x) => x)[0].items.map((r) => r.id);
-    assert.deepStrictEqual(ids(), ['::type', '::menu', '::recent0', '::recent1', '::clear'], 'Type a search, Menu, the recents, Clear');
-    page.sections((x) => x)[0].items[4].act();
+    const rows = () => page.sections((x) => x);
+    const ids = () => rows().reduce((a,r)=>a.concat(r.items.map(i=>i.id)),[]);
+    const item = id => rows().reduce((a,r)=>a.concat(r.items),[]).find(i=>i.id===id);
+    assert.deepStrictEqual(ids(), ['::type', '::menu', '::pin', '::recent0', '::recent1', '::clear'], 'Type a search, Menu, the recents, Clear');
+    assert.strictEqual(rows().length,3,'actions, favorites and recents have separate shelves');
+    item('::clear').act();
     assert.deepStrictEqual([page.list(), store.recent, changed, ids()], [[], [], 1, ['::type', '::menu']], 'Clear: none left (saved, the HMI menu told), no Clear tile');
     assert.strictEqual(page.sections((x) => x).length, 1, 'empty: no search yet, the row alone');
     for (let i = 0; i < 12; i++) page.add('q' + i);
     page.add('Q3');
     assert.deepStrictEqual(store.recent, ['Q3', 'q11', 'q10', 'q9', 'q8', 'q7', 'q6', 'q5', 'q4', 'q2'], 'at most 10, newest first, one row per search (case aside)');
-    page.sections((x) => x)[0].items[3].act();
+    item('::recent1').act();
     assert.deepStrictEqual(ran, ['q11'], 'a recent pressed runs it');
     // typing: parked, the keyboard; driving, why not (the keyboard never asked)
     const typeTile = () => page.sections((x) => x)[0].items[0];
@@ -2091,7 +2094,7 @@ function wp10Unit() {
     page.sections((x) => x)[0].items[1].act();
     assert.strictEqual(ran.slice(-1)[0], 'MENU', 'Menu: the HMI menu');
     // the results row: searching, an error, nothing found, results (shown() applied)
-    const second = () => page.sections((r) => r.filter((x) => !x.hide))[1];
+    const second = () => page.sections((r) => r.filter((x) => !x.hide)).slice(-1)[0];
     model.q = 'cats'; model.searching = true;
     assert.deepStrictEqual([second().title, second().items], ['Searching "cats"...', []]);
     model.searching = false; model.searchError = 'search offline';
@@ -2111,6 +2114,7 @@ async function wp10Frames(x) {
     const { hu, d, disp, drawn, texts, wp5, speed } = x;
     const tgt = (k) => disp.pageTargets.find((t) => t.key === k);
     const keys = () => disp.pageTargets.map((t) => t.key);
+    const keyOf = id => keys().find(k=>k.endsWith(':'+id));
     // the HMI's speller, faked (as speller.js drives it): it answers with `typed` once started
     let typed = null;
     const fakeApp = { getUseCaseFactory: () => ({ create: () => {
@@ -2133,9 +2137,9 @@ async function wp10Frames(x) {
     await sleep(50); await drawn();
     assert.ok(opened.indexOf('MAIN') < 0, 'the rail\'s Search opens the page, not the menu');
     ['Search', 'Type a search', 'Opens the keyboard', 'Menu', 'Account, settings, logs'].forEach((t) => assert.ok(texts.indexOf(t) >= 0, t + ': ' + texts.join('|')));
-    assert.ok(keys().indexOf('r:0:::recent0') >= 0 && tgt('r:0:::clear'), 'the earlier searches: ' + keys());
+    assert.ok(keyOf('::recent0') && keyOf('::clear'), 'the earlier searches: ' + keys());
     // empty: Clear, the row has Type a search and Menu only; the HMI menu's slots go back to the suggestions
-    tgt('r:0:::clear').run();
+    tgt(keyOf('::clear')).run();
     await drawn();
     assert.deepStrictEqual(keys().filter((k) => /^r:0:/.test(k)), ['r:0:::type', 'r:0:::menu'], 'cleared: ' + keys());
     assert.deepStrictEqual([hu.ctx.settings.get('recent'), hmi.BTN_S1, hmi.BTN_S6], [[], 'Music', 'Trailers'], 'saved empty; the menu: the suggestions');
@@ -2152,9 +2156,9 @@ async function wp10Frames(x) {
     const res = Array.from({ length: 9 }, (_, i) => ({ id: ('KITTEN' + i + 'xxxxxx').slice(0, 11), title: 'Kitten ' + i, channel: 'Cats', duration_s: 60 + i }));
     d.send({ ev: 'results', q: 'kittens', items: res });
     await sleep(100); await drawn(); await sleep(20);
-    assert.ok(texts.indexOf('Results for “kittens”') >= 0 && tgt('r:1:' + res[0].id) && texts.indexOf('kittens') >= 0, 'results and the recent: ' + texts.join('|'));
-    assert.strictEqual(disp.focusKey, 'tgt:r:1:' + res[0].id, 'the controller on the first result');
-    assert.ok(tgt('r:1:' + res[0].id).y < 520, 'the results scrolled into view: ' + tgt('r:1:' + res[0].id).y);
+    assert.ok(texts.indexOf('Results for “kittens”') >= 0 && tgt(keyOf(res[0].id)) && hu.ctx.settings.get('recent')[0]==='kittens', 'results and the recent: ' + texts.join('|'));
+    assert.strictEqual(disp.focusKey, 'tgt:' + keyOf(res[0].id), 'the controller on the first result');
+    assert.ok(tgt(keyOf(res[0].id)).y < 520, 'the results scrolled into view: ' + tgt(keyOf(res[0].id)).y);
     // left without a search: back on the page, nothing sent
     typed = null;
     const nS = d.cmds('search').length;
@@ -2169,13 +2173,13 @@ async function wp10Frames(x) {
     await drawn();
     d.send({ ev: 'error', msg: 'search offline' });
     await sleep(100); await drawn();
-    assert.ok(texts.indexOf('Search: search offline') >= 0 && texts.indexOf('Try again from Search') >= 0 && !keys().some((k) => /^r:1:/.test(k)), 'the error: ' + texts.join('|'));
+    assert.ok(texts.indexOf('Search: search offline') >= 0 && texts.indexOf('Try again from Search') >= 0 && !keyOf(res[0].id), 'the error: ' + texts.join('|'));
     disp.onPageFocus(null);
-    const rk = keys().filter((k) => /^r:0:::recent/.test(k));
+    const rk = keys().filter((k) => /^r:\d+:::recent/.test(k));
     assert.strictEqual(rk.length >= 3, true, 'the recents: ' + keys());
     // (the row turns sideways: the third recent may sit past the arrow; the controller brings it in)
-    disp.onPageFocus('r:0:::recent2'); await drawn();
-    tgt('r:0:::recent2').run();
+    disp.onPageFocus(keyOf('::recent2')); await drawn();
+    tgt(keyOf('::recent2')).run();
     await until(() => d.cmds('search').slice(-1)[0].q === 'kittens', 2000, 'the recent searched again');
     d.send({ ev: 'results', q: 'kittens', items: [] });
     await sleep(100); await drawn();
@@ -2190,8 +2194,8 @@ async function wp10Frames(x) {
     await sleep(100); await drawn();
     assert.strictEqual(wp5.spells, sp, 'driving: no keyboard');
     assert.strictEqual(texts.filter((t) => t === 'Typing works only while parked').length, 2, 'the tile and the note: ' + texts.join('|'));
-    disp.onPageFocus('r:0:::recent1'); await drawn();
-    tgt('r:0:::recent1').run();
+    disp.onPageFocus(keyOf('::recent1')); await drawn();
+    tgt(keyOf('::recent1')).run();
     await until(() => d.cmds('search').slice(-1)[0].q === 'birds', 2000, 'a recent runs while driving');
     assert.strictEqual(wp5.spells, sp, 'still no keyboard');
     hu.handlers.BTN_SEARCH(); await sleep(50);
