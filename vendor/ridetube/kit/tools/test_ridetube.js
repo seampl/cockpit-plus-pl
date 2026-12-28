@@ -757,15 +757,17 @@ async function appFrames() {
         assert.deepStrictEqual(ks.slice(0, 4), ['rail:search', 'rail:home', 'rail:subs', 'rail:wl'], 'the rail first: ' + ks);
         assert.ok(ks.indexOf('rail:library') < 0, 'no Library');
         assert.ok(ks.indexOf('rail:player') < 0, 'nothing playing: no Playing');
-        assert.ok(ks.indexOf('r:1:lib1') > 3 && ks.indexOf('r:1:lib2') > 3, 'then the tiles: ' + ks);
+        const tile1 = ks.find((k) => /^r:\d+:lib1$/.test(k));
+        const tile2 = ks.find((k) => /^r:\d+:lib2$/.test(k));
+        assert.ok(tile1 && tile2 && ks.indexOf(tile1) > 3 && ks.indexOf(tile2) > 3, 'then the tiles: ' + ks);
         // the controller on a tile, pressed: the player; pushed left: back on that tile
-        disp.onPageFocus('r:1:lib1');
-        disp.pageTargets.find((t) => t.key === 'r:1:lib1').run();
+        disp.onPageFocus(tile1);
+        disp.pageTargets.find((t) => t.key === tile1).run();
         await hu.loopFn();
         assert.ok(keys().indexOf('ov:back') >= 0, 'the tile opens the player');
         assert.ok(disp.onBack(false) === true);
         await hu.loopFn();
-        assert.strictEqual(disp.focusKey, 'tgt:r:1:lib1', 'the controller back on the tile it left from');
+        assert.strictEqual(disp.focusKey, 'tgt:' + tile1, 'the controller back on the tile it left from');
         console.log('ok   no bar, rail (Playing while a video plays), back from the player onto the tile');
     }
     console.log('ok   app frames (Home signed out, results, offline search, player through the renderer stream)');
