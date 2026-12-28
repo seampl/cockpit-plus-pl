@@ -3387,9 +3387,9 @@ function inBox(x, y, box) {
         assert.strictEqual(appSpec.id, 'id7_cockpit_plus');
         assert.strictEqual(appSpec.title, 'Cockpit+');
         assert.strictEqual(appSpec.loggingId, 'OA7C');
-        assert.strictEqual(appSpec.version, '0.9.39');
+        assert.strictEqual(appSpec.version, '0.9.40');
         assert.strictEqual(appSpec.requires && appSpec.requires['cluster-render'], '2.9.12');
-        assert.strictEqual(appSpec.requires && appSpec.requires['waze-on-cluster'], '2.9.11');
+        assert.strictEqual(appSpec.requires && appSpec.requires['waze-on-cluster'], '2.9.12');
         assert.strictEqual(appSpec.requires && appSpec.requires['cockpit-fullview'], '1.1.0');
         assert(!appSpec.npmFiles, 'jpeg_decoder.js must be bundled directly without npmFiles');
         assert(fs.existsSync(path.join(APP_DIR, 'jpeg_decoder.js')));
@@ -4225,6 +4225,10 @@ function inBox(x, y, box) {
         assert.strictEqual(rClean.lastSummary.phoneCallYield, true);
         assert.strictEqual(rClean.lastSummary.panelAllowed, false, 'Active call must keep panel 0x203 yielded so Call Card stays visible instead of BC Music');
         assert.strictEqual(rClean.lastSummary.hudYieldedToNav, false, 'Active call allows HUD telemetry back');
+        rClean.render(activeCallModel, Object.assign({},hudOnCfg,{callsHudOnly:true}), 7100);
+        assert.strictEqual(rClean.lastSummary.phoneCallYield,false);
+        rClean.render(ringModel,Object.assign({},hudOnCfg,{callsHudOnly:true}),7200);
+        assert.strictEqual(rClean.lastSummary.phoneCallYield,true);
         rClean.close();
     });
 

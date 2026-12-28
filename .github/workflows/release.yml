@@ -16,6 +16,8 @@ on:
       - 'apps/id7_cockpit_plus/app.json'
       - 'mgu-repo.json'
       - 'native/fullview-patch.js'
+      - 'native/resolve-upstream-0167.py'
+      - 'native/recovery-hardening.py'
       - 'test/**'
       - '.github/workflows/release.yml'
       - 'apps/id7_cockpit_plus/**'
@@ -111,7 +113,7 @@ jobs:
           import json
           from pathlib import Path
           root = Path('/tmp/up/idrive-apps')
-          expected = {'native/cluster-render/component.json': '2.9.12', 'native/waze-on-cluster/component.json': '2.9.11', 'apps/robertn_waze_cluster/mgu-app.json': '0.7.3', 'apps/robertn_waze_cluster/package/package.json': '0.7.3'}
+          expected = {'native/cluster-render/component.json': '2.9.12', 'native/waze-on-cluster/component.json': '2.9.12', 'apps/robertn_waze_cluster/mgu-app.json': '0.7.4', 'apps/robertn_waze_cluster/package/package.json': '0.7.4'}
           for path, version in expected.items():
               p = root / path
               data = json.loads(p.read_text())
@@ -119,9 +121,9 @@ jobs:
           p = root / 'apps/robertn_waze_cluster/release.json'
           if p.is_file():
               data = json.loads(p.read_text())
-              data.setdefault('requires', {})['waze-on-cluster'] = '2.9.11'
+              data.setdefault('requires', {})['waze-on-cluster'] = '2.9.12'
               p.write_text(json.dumps(data, indent=2) + '\n')
-          for path, dep, version in [('native/waze-on-cluster/component.json', 'cluster-render', '2.9.12'), ('apps/robertn_waze_cluster/mgu-app.json', 'waze-on-cluster', '2.9.11')]:
+          for path, dep, version in [('native/waze-on-cluster/component.json', 'cluster-render', '2.9.12'), ('apps/robertn_waze_cluster/mgu-app.json', 'waze-on-cluster', '2.9.12')]:
               assert json.loads((root / path).read_text())['requires'][dep] == version
           PY
           git -C /tmp/up/idrive-apps add -A
@@ -192,7 +194,7 @@ jobs:
           entries = json.loads((d / 'catalog.json').read_text())['components']
           ids = {x['id']: x for x in entries}
           assert len(ids) == len(entries), 'Duplicate catalog IDs'
-          expected = {'id7_cockpit_plus': '0.9.39', 'cluster-render': '2.9.12', 'waze-on-cluster': '2.9.11', 'robertn_waze_cluster': '0.7.3', 'cockpit-fullview': '1.1.0'}
+          expected = {'id7_cockpit_plus': '0.9.40', 'cluster-render': '2.9.12', 'waze-on-cluster': '2.9.12', 'robertn_waze_cluster': '0.7.4', 'cockpit-fullview': '1.1.0'}
           for id, version in expected.items():
               assert ids[id]['version'] == version, (id, ids[id]['version'], version)
           for e in entries:
@@ -210,3 +212,35 @@ jobs:
           name: cockpit-native-test-build
           path: dist/
           if-no-files-found: error
+
+  publish-personal:
+    needs: release
+    if: github.repository == 'seampl/cockpit-plus-pl' && github.ref == 'refs/heads/test/native-0.16.7'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: personal-catalog-publish
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: seampl/cockpit-plus-pl
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cockpit-native-test-build
+          path: candidate
+      - name: Validate and publish only changed test components
+        run: |
+          set -euo pipefail
+          mkdir backup check next
+          gh release download catalog --pattern catalog.json --dir backup
+          python3 release/merge_personal_catalog.py backup/catalog.json candidate next/catalog.json
+          gh release download catalog --pattern catalog.json --dir check
+          cmp backup/catalog.json check/catalog.json
+          cp backup/catalog.json backup/previous-catalog.json
+          gh release create v0.9.40 --target "$GITHUB_SHA" --prerelease --title "Cockpit+ 0.9.40 – personal test" --notes "Test candidate: optional active-call FullView and Yanosik reader controlled by Speed Limit PL. Existing catalog components retained. Vehicle validation pending." \
+            candidate/id7_cockpit_plus.png candidate/id7_cockpit_plus@0.9.40.tgz candidate/waze-on-cluster@2.9.12.tgz candidate/robertn_waze_cluster@0.7.4.tgz backup/previous-catalog.json next/catalog.json
+          gh release upload catalog candidate/id7_cockpit_plus.png --clobber
+          gh release upload catalog next/catalog.json --clobber

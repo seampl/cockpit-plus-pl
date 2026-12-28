@@ -28,10 +28,10 @@ cr = 'native/cluster-render/'
 woc = 'native/waze-on-cluster/'
 app = 'apps/robertn_waze_cluster/'
 versions = {
-    app + 'mgu-app.json': ('0.7.3', {'waze-on-cluster': '2.9.11'}),
-    app + 'package/package.json': ('0.7.3', None),
+    app + 'mgu-app.json': ('0.7.4', {'waze-on-cluster': '2.9.12'}),
+    app + 'package/package.json': ('0.7.4', None),
     cr + 'component.json': ('2.9.12', None),
-    woc + 'component.json': ('2.9.11', {'cluster-render': '2.9.12'}),
+    woc + 'component.json': ('2.9.12', {'cluster-render': '2.9.12'}),
 }
 conflicts = set(git('diff', '--name-only', '--diff-filter=U').splitlines())
 expected = set(versions) | {cr + 'src/compositor.cpp', cr + 'src/video_layer.cpp', cr + 'src/video_layer.h',
