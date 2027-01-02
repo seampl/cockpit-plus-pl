@@ -26,12 +26,12 @@ const msg=m=>sock.emit('data',Buffer.from(JSON.stringify(m)+'\n'));
     await run({app,ui:{onClick:(k,f)=>{events[k]=f;},onVisible:f=>{hidden=f;},image(){},isVisible:()=>true},
         signals:{watch:(a,b,c)=>{signal=c.statusPTTButton1;}},loop:(a,b,f)=>{draw=f;},canvas:()=>cv,theme:()=>({})});
     try{
-        events.BTN_SCAN();sock.emit('connect');assert.equal(sock.sent,'scan\n');msg({profiles:['26','11']});
+        events.BTN_SCAN();sock.emit('connect');assert.equal(sock.sent,'scan\n');msg({profiles:['26','16','11']});
         const prev=sock;events.BTN_REC();assert.equal(sock,prev);
-        moving=false;events.BTN_NEXT();events.BTN_REC();sock.emit('connect');assert.equal(sock.sent,'11\n');
+        moving=false;events.BTN_NEXT();events.BTN_REC();sock.emit('connect');assert.equal(sock.sent,'16\n');
         signal(1);signal(0);draw();
         for(let i=0;i<30;i++)msg({db:[-36],pcm:Buffer.alloc(4800,1).toString('base64')});
-        msg({done:true});await events.BTN_PLAY();assert.equal(play.length,144044);
+        msg({done:true});await events.BTN_PLAY();assert.equal(play.length,144044);assert.equal(play.readInt16LE(44),514);
         hidden('VIEW',false);assert(play.every(v=>v===0));
         events.BTN_REC();events.BTN_REC();assert(sock.closed);events.BTN_CLEAR();draw();
         console.log('UI, PTT, QR, WAV, stop and privacy checks passed');

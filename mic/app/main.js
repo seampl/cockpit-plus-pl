@@ -67,15 +67,19 @@ mgu.run({
                         pending = pending.slice(pos+1);
                         if (m.error) return fail(m.error);
                         if (!rec) {
-                            profiles = m.profiles.filter(k => Object.prototype.hasOwnProperty.call(names,k));
+                            profiles = m.profiles.filter(k => k === '16');
                             key = profiles[0] || null;
                             close();
-                            return set(key ? 'found' : 'none', key ? 'Wykryto profile. Wybierz Profil lub Nagraj.' : 'Brak znanych profili SmartX.');
+                            return set(key ? 'found' : 'none', key ? 'Profil 16. Wybierz Nagraj.' : 'Brak profilu 16.');
                         }
                         const channels = key[0] === '2' ? 2 : 1;
                         if (m.done) {
                             const pcm = Buffer.concat(chunks);
-                            try { sample = wave(pcm,channels); } finally { pcm.fill(0); }
+                            try { let peak = 0;
+                                for (let i=0;i<pcm.length;i+=2) peak=Math.max(peak,Math.abs(pcm.readInt16LE(i)));
+                                const gain = peak > 0 ? Math.max(1,Math.min(2,30000/peak)) : 1;
+                                for (let i=0;i<pcm.length;i+=2) pcm.writeInt16LE(Math.round(pcm.readInt16LE(i)*gain),i);
+                                sample = wave(pcm,channels); } finally { pcm.fill(0); }
                             chunks.forEach(b => b.fill(0)); chunks = [];
                             close();
                             const quiet = Math.max.apply(null,peaks) < -65;
@@ -138,7 +142,7 @@ mgu.run({
             const cv = ctx.canvas(1600,520).clear('#101721');
             const cyan = '#5de1d6', dim = '#a6b8cf', white = '#f2f7ff';
             const txt = (s,x,y,sz,c) => cv.text(String(s),x,y,sz,c || white,{literal:true,font:'bold'});
-            txt('MIC EXPLORER   /   0.1.0',110,91,26,cyan);
+            txt('MIC EXPLORER   /   0.1.1',110,91,26,cyan);
             txt(allowed() ? 'POSTÓJ' : 'TEST ZABLOKOWANY',754,91,22,allowed()?cyan:'#ffba65');
             txt(key ? key+'    '+names[key]+'     •     24 kHz' : 'SmartX   /   mikrofony podsufitki',110,157,36);
             const peak = capturing ? db : peaks;

@@ -62,7 +62,7 @@
       "kind": "app",
       "path": "mic/app",
       "manifest": "app.json",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "title": "BMW Mic Explorer",
       "mguHmi": [
         "ID7"

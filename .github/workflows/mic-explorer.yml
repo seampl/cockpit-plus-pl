@@ -41,11 +41,11 @@ jobs:
           cp mic/README.md build/
       - uses: actions/upload-artifact@v4
         with:
-          name: BMW-Mic-Explorer-0.1.0-USB
+          name: BMW-Mic-Explorer-0.1.1-USB
           path: build/
           if-no-files-found: error
       - name: Publish only Mic Explorer to the test catalog
-        if: github.repository == 'seampl/cockpit-plus-pl' && github.ref == 'refs/heads/test/mic-explorer-010' && github.event.head_commit.message == 'Make Mic Explorer 0.1.0 installable from the test Store'
+        if: github.repository == 'seampl/cockpit-plus-pl' && github.ref == 'refs/heads/test/mic-explorer-010' && github.event.head_commit.message == 'Prefer validated single microphone profile 16 and boost quiet playback'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -63,8 +63,8 @@ jobs:
           assert [e['id'] for e in entries]==['seampl-mic','seampl_mic']
           manifest=json.load(open('mgu-repo.json'))['components']
           for e in entries:
-              assert not any(c['id']==e['id'] for c in prev['components'])
-              assert e['version']=='0.1.0'
+              assert [c['version'] for c in prev['components'] if c['id']==e['id']]==['0.1.0']
+              assert e['version']==('0.1.1' if e['kind']=='app' else '0.1.0')
               branch=next(c for c in manifest if c['id']==e['id'])
               assert branch['kind']==e['kind'] and branch['version']==e['version']
               if e['kind']=='app': assert branch['requires']==e['requires']
@@ -73,11 +73,11 @@ jobs:
               assert len(data)==a['size'] and hashlib.sha256(data).hexdigest()==a['sha256']
               a['url']='https://github.com/'+os.environ['GH_REPO']+'/releases/download/'+os.environ['TAG']+'/'+urllib.parse.quote(a['name'],safe='')
               print(e['title'],e['version'],a['sha256'])
-          prev['components'].extend(entries)
+          prev['components']=[entries[1] if c['id']=='seampl_mic' else c for c in prev['components']]
           json.dump(prev,open('catalog.json','w'),ensure_ascii=False,indent=2)
           PY
           dir=build/mgu-repo/mic-explorer
-          gh release create "$TAG" "$dir"/*.tgz catalog.json previous.json --target "$GITHUB_SHA" --prerelease --title "BMW Mic Explorer 0.1.0" --notes "Test mikrofonów na postoju. Źródła GPL-3.0-or-later i instrukcja w katalogu mic w tym wydaniu."
+          gh release create "$TAG" "$dir"/*.tgz catalog.json previous.json --target "$GITHUB_SHA" --prerelease --title "BMW Mic Explorer 0.1.1" --notes "Test mikrofonów na postoju. Źródła GPL-3.0-or-later i instrukcja w katalogu mic w tym wydaniu."
           gh release download "$TAG" -p '*.tgz' -D verified
           for p in "$dir"/*.tgz; do cmp "$p" "verified/$(basename "$p")"; done
           gh release download catalog -p catalog.json -O check.json

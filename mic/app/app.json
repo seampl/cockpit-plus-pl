@@ -2,7 +2,7 @@
   "id": "seampl_mic",
   "title": "BMW Mic Explorer",
   "description": "Test mikrofonów SmartX, poziomów audio i przycisku głosowego. Próbka 3 s tylko na żądanie.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "vendor": "custom",
   "license": "GPL-3.0-or-later",
   "loggingId": "SMIC",
