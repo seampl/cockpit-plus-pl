@@ -21,7 +21,7 @@ assert.equal(values.searchFavorites[0],'rock 9');
 opts.model.can=()=>false;
 assert.equal(rows()[0].items.length,2);
 opts.model.results=[{id:'abcdefghijk'}];
-assert(rows().pop().grid);
+assert(rows()[1].grid);
 const code=fs.readFileSync('RideTube.js','utf8');
 const execute=new (Object.getPrototypeOf(async function(){}).constructor)('args','Script','Keychain','Request',code);
 let output, status=200, last, saved;
