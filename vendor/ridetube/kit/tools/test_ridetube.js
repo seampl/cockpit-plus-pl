@@ -2143,7 +2143,7 @@ async function wp10Frames(x) {
     // empty: Clear, the row has Type a search and Menu only; the HMI menu's slots go back to the suggestions
     tgt(keyOf('::clear')).run();
     await drawn();
-    assert.deepStrictEqual(keys().filter((k) => /^r:0:/.test(k)), ['r:0:::type', 'r:0:::menu'], 'cleared: ' + keys());
+    assert.deepStrictEqual(keys().filter((k) => /^r:0:/.test(k)), ['r:0:::type', 'r:0:::voice', 'r:0:::phone', 'r:0:::menu'], 'cleared: ' + keys());
     assert.deepStrictEqual([hu.ctx.settings.get('recent'), hmi.BTN_S1, hmi.BTN_S6], [[], 'Music', 'Trailers'], 'saved empty; the menu: the suggestions');
     // typed while parked: searched, saved first, the results under the row; the controller (in use) onto the first
     disp.onPageFocus('r:0:::type');
