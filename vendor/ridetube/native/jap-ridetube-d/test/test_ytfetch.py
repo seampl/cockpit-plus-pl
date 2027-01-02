@@ -53,7 +53,16 @@ def packets(path, sel):
     out = subprocess.run([FFPROBE, '-v', 'error', '-select_streams', sel, '-show_entries',
                           'packet=size,duration', '-of', 'csv=p=0', path],
                          check=True, capture_output=True, text=True).stdout
-    return [line.split(',')[:2] for line in out.split()]
+    rows = [line.split(',')[:2] for line in out.split()]
+    if len(rows) > 1 and rows[0][0] == 'N/A':
+        raw = subprocess.run([FFPROBE, '-v', 'error', '-select_streams', sel,
+                              '-read_intervals', '%+#2', '-show_entries', 'packet=dts',
+                              '-of', 'json', path], check=True, capture_output=True, text=True)
+        first, second = json.loads(raw.stdout)['packets']
+        delta = int(second['dts']) - int(first['dts'])
+        if delta > 0:
+            rows[0][0] = str(delta)
+    return rows
 
 
 def probe(path, entries):
