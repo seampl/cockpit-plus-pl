@@ -81,6 +81,7 @@ module.exports = function searchPage(o) {
         else if (model.searchError) out.push({ title: t('Search: ') + o.whole(model.searchError), sub: t('Try again from Search'), items: [] });
         else if (q && !model.results.length) out.push({ title: o.message('Nothing found for "{query}"', { query: q }), sub: t('Try other words'), items: [] });
         else if (q) out.push({ title: o.message('Results for “{query}”', { query: q }), items: shown(model.results), grid: true });
+        if (q) out.splice(1, 0, out.pop());
         return out;
     }
     return { add, clear, sections, list: () => list, MAX };

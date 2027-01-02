@@ -2096,7 +2096,7 @@ function wp10Unit() {
     page.sections((x) => x)[0].items[1].act();
     assert.strictEqual(ran.slice(-1)[0], 'MENU', 'Menu: the HMI menu');
     // the results row: searching, an error, nothing found, results (shown() applied)
-    const second = () => page.sections((r) => r.filter((x) => !x.hide)).slice(-1)[0];
+    const second = () => page.sections((r) => r.filter((x) => !x.hide))[1];
     model.q = 'cats'; model.searching = true;
     assert.deepStrictEqual([second().title, second().items], ['Searching "cats"...', []]);
     model.searching = false; model.searchError = 'search offline';
