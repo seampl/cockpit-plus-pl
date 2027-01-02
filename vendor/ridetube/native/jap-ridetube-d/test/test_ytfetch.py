@@ -62,6 +62,29 @@ def packets(path, sel):
         delta = int(second['dts']) - int(first['dts'])
         if delta > 0:
             rows[0][0] = str(delta)
+    if rows and sel == 'a:0':
+        # ffprobe can report a full AAC frame for a shortened last fragment.
+        # Read the explicit final sample duration from the ISO BMFF trun.
+        def children(data):
+            pos = 0
+            while pos + 8 <= len(data):
+                n = int.from_bytes(data[pos:pos+4], 'big')
+                if n < 8 or pos + n > len(data):
+                    return
+                yield data[pos+4:pos+8], data[pos+8:pos+n]
+                pos += n
+        with open(path, 'rb') as source:
+            runs = [run for typ, moof in children(source.read()) if typ == b'moof'
+                    for kind, traf in children(moof) if kind == b'traf'
+                    for tag, run in children(traf) if tag == b'trun']
+        if runs and sum(int.from_bytes(r[4:8], 'big') for r in runs) == len(rows):
+            run = runs[-1]
+            flags = int.from_bytes(run[1:4], 'big')
+            count = int.from_bytes(run[4:8], 'big')
+            stride = 4 * sum(bool(flags & mask) for mask in (256, 512, 1024, 2048))
+            off = 8 + 4 * bool(flags & 1) + 4 * bool(flags & 4) + (count - 1) * stride
+            if count and flags & 256 and off + stride == len(run):
+                rows[-1][0] = str(int.from_bytes(run[off:off+4], 'big'))
     return rows
 
 
