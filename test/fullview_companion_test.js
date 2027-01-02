@@ -160,8 +160,8 @@ function testActivateNoOpWhenWazeAbsent() {
 
 function testAppRequiresAndSchema2Catalog() {
   const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'id7_cockpit_plus', 'app.json'), 'utf8'));
-  assert.strictEqual(appJson.version, '0.9.40');
-  assert.strictEqual(appJson.requires['cluster-render'], '2.9.12');
+  assert.strictEqual(appJson.version, '0.9.41');
+  assert.strictEqual(appJson.requires['cluster-render'], '2.9.13');
   assert.strictEqual(appJson.requires['waze-on-cluster'], '2.9.12');
   assert.strictEqual(appJson.requires['cockpit-fullview'], '1.1.0');
 

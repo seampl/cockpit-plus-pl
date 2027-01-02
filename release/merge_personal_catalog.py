@@ -3,8 +3,8 @@ import sys
 import hashlib
 from pathlib import Path
 
-OLD = {'id7_cockpit_plus': '0.9.39', 'waze-on-cluster': '2.9.11', 'robertn_waze_cluster': '0.7.3'}
-NEW = {'id7_cockpit_plus': '0.9.40', 'waze-on-cluster': '2.9.12', 'robertn_waze_cluster': '0.7.4'}
+OLD = {'id7_cockpit_plus': '0.9.40', 'cluster-render': '2.9.12'}
+NEW = {'id7_cockpit_plus': '0.9.41', 'cluster-render': '2.9.13'}
 
 def indexed(catalog):
     if catalog.get('schema') != 2:

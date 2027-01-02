@@ -216,14 +216,24 @@ function createBackgroundRuntime(bg) {
             const telemetry = hub.snapshot(now);
             const units = hub.resolvedUnits();
             const profile = profileEval.evaluate(telemetry, settings.values, units, now);
+            const sleepingEarly = Boolean(telemetry && (telemetry.carLocked || telemetry.huPowerOff));
             const efficiency = effTracker.update({
                 speedKmh: telemetry.speedKmh,
                 rpm: telemetry.rpm,
+                rpmValid: Boolean(telemetry.rpmValid),
+                engineStateValid: Boolean(telemetry.engineStateValid),
                 engineOn: profile.engineOn,
                 hvKw: telemetry.hvKw,
                 dmeFuelLh: telemetry.dmeFuelLh,
                 injVolumeRaw: telemetry.injVolumeRaw,
                 bcFuelLPer100km: telemetry.bcFuelLPer100km,
+                chargingActive: Boolean(telemetry.charging && telemetry.charging.active),
+                sleeping: sleepingEarly,
+                isConfirmedBev: Boolean(profile && profile.effectiveType === 'bev' && profile.vehicleConfirmed && !profile.confirmedIce),
+                tripDistKm: telemetry.tripDistKm,
+                bcResetOption: telemetry.bcResetOption || null,
+                tripDistSource: telemetry.tripDistSource || null,
+                vehicleType: profile ? profile.vehicleType : null,
             }, now);
             let previewAlert = null;
             let alertPreviewRemSec = 0;

@@ -1,0 +1,834 @@
+diff --git a/native/cluster-render/include/cluster_render/client.h b/native/cluster-render/include/cluster_render/client.h
+index 90b731a2..8e29b06f 100644
+--- a/native/cluster-render/include/cluster_render/client.h
++++ b/native/cluster-render/include/cluster_render/client.h
+@@ -368,7 +368,8 @@ public:
+     /* A scene file as the target's scene; 0 without a file or a hash for
+      * each file. */
+     uint32_t scene(const SceneOptions &so);
+-    /* Another file for the scene, in place: its kept edits go. */
++    /* Another file for the scene: its kept edits go, and the target
++     * leaves its slot until the display has the new one. */
+     void scene(uint32_t ref, const SceneOptions &so);
+     /* Edit lines for a scene (PROTOCOL.md "edit"), separated by newlines;
+      * kept by their key (edit_key), each replacing the kept line of its
+diff --git a/native/cluster-render/js/cluster_render_client.js b/native/cluster-render/js/cluster_render_client.js
+index a9bdee72..29b75de1 100644
+--- a/native/cluster-render/js/cluster_render_client.js
++++ b/native/cluster-render/js/cluster_render_client.js
+@@ -789,8 +789,9 @@ class ClusterRender extends EventEmitter {
+         return m;
+     }
+ 
+-    /* Another file for a scene, in place (opts as scene()'s, the target
+-     * kept): its kept edits go. */
++    /* Another file for a scene (opts as scene()'s, on the same target):
++     * its kept edits go, and the target leaves its slot until the
++     * display has the new one. */
+     replace(ref, opts) {
+         const l = this.layers.get(ref);
+         if (!l || l.kind !== 'scene' || !opts.file ||
+diff --git a/native/cluster-render/src/ceiling_memory.cpp b/native/cluster-render/src/ceiling_memory.cpp
+index 116a405e..897f6366 100644
+--- a/native/cluster-render/src/ceiling_memory.cpp
++++ b/native/cluster-render/src/ceiling_memory.cpp
+@@ -190,7 +190,7 @@ void CeilingMemory::update(int64_t shown_ms, uint64_t removal_kb)
+             std::min(was, removal_kb > s_.floor_kb + s_.step_kb ? removal_kb - s_.step_kb : s_.floor_kb);
+         if (to == rec_.ceiling_kb && rec_.clean == 0)
+             return;
+-        log_warn("upload: remembered ceiling %llu KB/s (was %llu), clean runs 0 of %d: the display removed a "
++        log_warn("upload: remembered ceiling %llu KB/s (was %llu), clean runs 0 of %d: the display lost a "
+                  "shown scene at %llu",
+                  (unsigned long long)to, (unsigned long long)was, kCleanRuns, (unsigned long long)removal_kb);
+         rec_.ceiling_kb = to;
+diff --git a/native/cluster-render/src/compositor.cpp b/native/cluster-render/src/compositor.cpp
+index c4abcf6f..89b23143 100644
+--- a/native/cluster-render/src/compositor.cpp
++++ b/native/cluster-render/src/compositor.cpp
+@@ -1995,12 +1995,10 @@ bool Compositor::stale(const TargetSpec &spec) const
+ {
+     const int ti = slots_->index(spec.name);
+     const Target &t = targets_[ti];
+-    return (t.graph || t.file) && content(ti) != (t.file ? t.file_of : 0);
+-}
+-
+-bool Compositor::outdated(const TargetSpec &spec) const
+-{
+-    const Target &t = targets_[slots_->index(spec.name)];
++    if (!t.graph && !t.file)
++        return false;
++    if (content(ti) != (t.file ? t.file_of : 0))
++        return true;
+     auto s = scenes_.find(t.file_of);
+     return t.file && s != scenes_.end() && s->second.serial != t.file_serial;
+ }
+@@ -3474,8 +3472,7 @@ LayerState Compositor::state(uint32_t id, std::string *reason) const
+         const TargetStatus &ts = slots_->status(s.target);
+         const Target &t = targets_[s.target];
+         const bool loaded = t.file && t.file_of == id && t.file_serial == s.serial;
+-        /* Where the service sees the renderer's subscriptions: once it has
+-         * this scene (a file replaced in place is taken again). */
++        /* Where subscriptions are observable, wait for the renderer. */
+         if (ts.state == TargetState::Shown && loaded && ts.rendering != Rendering::Checking)
+             return LayerState::Shown;
+         *reason = ts.state == TargetState::Shown && loaded
+diff --git a/native/cluster-render/src/compositor.h b/native/cluster-render/src/compositor.h
+index aaf54b8e..7839b1eb 100644
+--- a/native/cluster-render/src/compositor.h
++++ b/native/cluster-render/src/compositor.h
+@@ -144,12 +144,10 @@
+  * load, the target is wanted, its scene is the file's (Gpu::load), and every
+  * layer on it waits with reason "scene", as below an exclusive layer. The
+  * content's edits (scene_edit.h) stage in the target's one flush a tick; a
+- * scene loaded again gets them all again. When the content comes or goes,
+- * the published scene is stale (Scenes::stale) and the slot manager
+- * publishes the target again: at once while something wants it, else after
+- * the linger, when it is released. A content's file replaced, its scene is
+- * outdated (Scenes::outdated) and published again in place, the target
+- * kept in its slot. The files' sizes are charged to the
++ * scene loaded again gets them all again. When the content comes or goes
++ * or its file changes, the slot manager releases the target, after its
++ * linger if unwanted, and publishes the new scene at the next request.
++ * The files' sizes are charged to the
+  * budget when the scene is published and when the display takes it again:
+  * the renderer fetches its resources then.
+  *
+@@ -405,9 +403,8 @@ public:
+     /* A scene content, owned by a client (above); 0 with *err when the
+      * target has one already. */
+     uint32_t add_scene(uint64_t owner, int target, const SceneSource &src, bool contend, std::string *err);
+-    /* Its file replaced, its edits gone: published again in place
+-     * (Scenes::outdated), the target not released. False when id is not
+-     * owner's scene content. */
++    /* Replacing the file clears its edits and makes the publication
++     * stale. False when id is not owner's scene content. */
+     bool replace_scene(uint64_t owner, uint32_t id, const SceneSource &src, bool contend);
+     /* The target's scene content (not failed to load); 0: none. */
+     uint32_t scene_on(int target) const { return content(target); }
+@@ -608,10 +605,7 @@ public:
+     /* Charges the budget the scene's buffer bytes, layers' and assets', or
+      * a file scene's files. */
+     void resent(const TargetSpec &t, int64_t now_ms) override;
+-    /* A scene content came or went since the target's scene was published. */
+     bool stale(const TargetSpec &t) const override;
+-    /* The published file scene's content has another file since. */
+-    bool outdated(const TargetSpec &t) const override;
+ 
+ private:
+     /* A layer as the scene shows it, for what it covers: drawn, its place
+diff --git a/native/cluster-render/src/governor.cpp b/native/cluster-render/src/governor.cpp
+index 17a1a917..7c1a844b 100644
+--- a/native/cluster-render/src/governor.cpp
++++ b/native/cluster-render/src/governor.cpp
+@@ -15,7 +15,8 @@ namespace {
+ int weight(Evidence e)
+ {
+     switch (e) {
+-    case Evidence::Removal: return Governor::kThreshold;
++    case Evidence::Removal:
++    case Evidence::LinkLost: return Governor::kThreshold;
+     case Evidence::LinkStall: return 3;
+     case Evidence::FlushFailure:
+     case Evidence::WriteRefused: return 2;
+@@ -37,6 +38,7 @@ const char *evidence_name(Evidence e)
+     case Evidence::LinkStall: return "heartbeat replies silent";
+     case Evidence::FlushFailure: return "flush refused";
+     case Evidence::WriteRefused: return "setData refused";
++    case Evidence::LinkLost: return "display link lost";
+     default: return "slow flush";
+     }
+ }
+@@ -72,12 +74,32 @@ void Governor::evidence(Evidence e, int64_t now_ms, const std::string &detail)
+         return;
+     }
+     events_.push_back(Event{now_ms, e, detail});
++    if (e == Evidence::LinkStall)
++        stall_ms_ = now_ms;
+     healthy_ms_ = 0;
+     if (say)
+         log_info("upload: %s%s%s (window %d of %d points%s)", evidence_name(e), detail.empty() ? "" : ": ",
+                  detail.c_str(), score(now_ms), kThreshold, more.c_str());
+ }
+ 
++void Governor::display_gone(int64_t now_ms)
++{
++    if (stall_ms_ < 0 || now_ms - stall_ms_ > kLostStallMs)
++        return;
++    lost_ms_ = now_ms;
++    log_info("upload: the display service gone %lld ms after heartbeat replies went silent with writes going, at %s: "
++             "the link lost if it is not back within %lld s",
++             (long long)(now_ms - stall_ms_), kb(cap_).c_str(), (long long)(kLostMs / 1000));
++}
++
++void Governor::display_back(int64_t now_ms)
++{
++    if (lost_ms_ < 0)
++        return;
++    log_info("upload: the display service back after %lld ms: not a link loss", (long long)(now_ms - lost_ms_));
++    lost_ms_ = -1;
++}
++
+ void Governor::activity(int64_t now_ms)
+ {
+     last_active_ms_ = now_ms;
+@@ -112,7 +134,7 @@ std::string Governor::summary() const
+ bool Governor::removal() const
+ {
+     for (const Event &e : events_)
+-        if (e.kind == Evidence::Removal)
++        if (e.kind == Evidence::Removal || e.kind == Evidence::LinkLost)
+             return true;
+     return false;
+ }
+@@ -131,6 +153,15 @@ bool Governor::tick(int64_t now_ms)
+ {
+     if (cfg_.max_bps == 0)
+         return false;   /* no limit to steer */
++    if (lost_ms_ >= 0 && now_ms - lost_ms_ >= kLostMs) {
++        /* Counted with no writes going: they stopped with the link. */
++        const std::string detail = "away " + std::to_string((long long)((now_ms - lost_ms_) / 1000)) + " s";
++        lost_ms_ = -1;
++        events_.push_back(Event{now_ms, Evidence::LinkLost, detail});
++        healthy_ms_ = 0;
++        log_info("upload: %s: %s (window %d of %d points)", evidence_name(Evidence::LinkLost), detail.c_str(),
++                 score(now_ms), kThreshold);
++    }
+     const int64_t dt = last_tick_ms_ < 0 ? 0 : std::max<int64_t>(0, now_ms - last_tick_ms_);
+     last_tick_ms_ = now_ms;
+     const int s = score(now_ms);
+@@ -155,7 +186,7 @@ bool Governor::tick(int64_t now_ms)
+         log_warn("upload: cap %s, %s", kb(cap_).c_str(), reason_.c_str());
+         if (bar) {
+             ceiling_ = cap_;
+-            log_warn("upload: %s barred for this run (the display removed a shown scene at it); ceiling %s",
++            log_warn("upload: %s barred for this run (the display lost a shown scene at it); ceiling %s",
+                      kb(was).c_str(), kb(ceiling_).c_str());
+         }
+         gen_++;
+diff --git a/native/cluster-render/src/governor.h b/native/cluster-render/src/governor.h
+index 556ece05..0c1c5299 100644
+--- a/native/cluster-render/src/governor.h
++++ b/native/cluster-render/src/governor.h
+@@ -14,6 +14,7 @@
+  *   heartbeat replies silent (the link stalled)                    3
+  *   a flush or a setData refused                                   2
+  *   a flush that took longer than slow_flush_ms                    1
++ *   the link lost (below), counted when it is known                6
+  *
+  * A slot request refused or not answered is arbitration, not bandwidth: the
+  * slot manager retries it and the cap does not move.
+@@ -39,6 +40,15 @@
+  * sat at 5000. At or below kBarAboveBps nothing is barred in the run.
+  * Down is quick and up is slow, so the cap does not oscillate.
+  *
++ * A link loss counts as a removal: the display service gone with a target
++ * shown (display_gone()) within kLostStallMs of a counted heartbeat silence
++ * (writes going), and not back (display_back()) within kLostMs. On the car
++ * the KOMBI then stopped answering the head unit altogether, with the map's
++ * writes at the cap up to that second, and came back only with the next
++ * drive. A switch-off is not one: its heartbeat silence comes with no
++ * writes going, so it is not counted. A KOMBI that restarts is back within
++ * kLostMs.
++ *
+  * A run may start below upload_kb_per_s (GovernorConfig::start_bps): the
+  * ceiling remembered from earlier runs (ceiling_memory.h).
+  * removal_level() is the lowest cap a removal stepped down from, or held
+@@ -54,7 +64,7 @@
+ 
+ namespace crs {
+ 
+-enum class Evidence { Removal, LinkStall, FlushFailure, WriteRefused, SlowFlush };
++enum class Evidence { Removal, LinkStall, FlushFailure, WriteRefused, SlowFlush, LinkLost };
+ const char *evidence_name(Evidence e);
+ 
+ struct GovernorConfig {
+@@ -79,12 +89,21 @@ public:
+     static const uint64_t kBarAboveBps = 4000 * 1024;
+     /* Writes within this long count as the link being used. */
+     static const int64_t kActiveMs = 1000;
++    /* A link loss: the display service gone within kLostStallMs of a
++     * counted heartbeat silence, and away kLostMs. */
++    static const int64_t kLostStallMs = 5000;
++    static const int64_t kLostMs = 60000;
+ 
+     explicit Governor(const GovernorConfig &cfg);
+ 
+     void evidence(Evidence e, int64_t now_ms, const std::string &detail = "");
+     /* Bytes went to the display at now_ms. */
+     void activity(int64_t now_ms);
++    /* The display service went away with a target shown. */
++    void display_gone(int64_t now_ms);
++    /* The display service is back. */
++    void display_back(int64_t now_ms);
++    void slept() { stall_ms_ = lost_ms_ = -1; }
+     /* Applies the rules; true when the cap changed. */
+     bool tick(int64_t now_ms);
+ 
+@@ -108,7 +127,7 @@ private:
+      * kEvidenceLogMs: a flush that keeps failing would otherwise log every
+      * frame. */
+     static const int64_t kEvidenceLogMs = 10000;
+-    cld::LogEvery logged_[5];
++    cld::LogEvery logged_[6];
+     struct Event {
+         int64_t at;
+         Evidence kind;
+@@ -130,6 +149,8 @@ private:
+     int64_t healthy_ms_ = 0;
+     int64_t recover_ms_ = kRecoverMs;
+     int64_t hold_until_ms_ = -1;   /* no step up before this: the last removal's hold */
++    int64_t stall_ms_ = -1;        /* the last heartbeat silence counted; -1: none */
++    int64_t lost_ms_ = -1;         /* a possible link loss since; -1: none */
+     uint64_t removal_level_ = 0;
+     uint64_t gen_ = 0;
+     void note_removal(uint64_t level);
+diff --git a/native/cluster-render/src/service.cpp b/native/cluster-render/src/service.cpp
+index 732655d3..139eb77f 100644
+--- a/native/cluster-render/src/service.cpp
++++ b/native/cluster-render/src/service.cpp
+@@ -39,7 +39,10 @@ Service::Service(Gpu *gpu, Port *port, const ServiceConfig &cfg) : cfg_(cfg), sl
+             log_info("%s", trace_.recent_text().c_str());
+         gov->evidence(e, now_ms, detail);
+     };
+-    slots_.on_display_gone = [this](int64_t) { log_info("%s", trace_.recent_text().c_str()); };
++    slots_.on_display_gone = [this, gov](int64_t now_ms) {
++        log_info("%s", trace_.recent_text().c_str());
++        gov->display_gone(now_ms);
++    };
+     /* A target moved to its alternate slot and size (the F Series HUD): its
+      * clients connect again, with that size in their hello. */
+     slots_.on_retarget = [this](int target, int64_t) { server_->close_clients_on(target); };
+@@ -63,8 +66,10 @@ Service::Service(Gpu *gpu, Port *port, const ServiceConfig &cfg) : cfg_(cfg), sl
+     comp_->on_admitted = [server](uint64_t owner, int target, int64_t now_ms) {
+         server->admitted(owner, target, now_ms);
+     };
+-    slots_.on_display = [server, comp, slots](bool up, int64_t now_ms) {
++    slots_.on_display = [server, comp, slots, gov](bool up, int64_t now_ms) {
+         server->on_display(up, now_ms);
++        if (up)
++            gov->display_back(now_ms);
+         if (!up && comp->paces_shaders()) {
+             comp->forget_shaders();
+             slots->unpublish_all();
+@@ -116,6 +121,12 @@ int Service::timeout_ms(int64_t now_ms) const
+ 
+ void Service::after_poll(const std::vector<pollfd> &fds, size_t first, int64_t now_ms)
+ {
++    const int64_t boot = server_->boot_clock ? server_->boot_clock() : -1;
++    if (boot >= 0) {
++        if (sleep_delta_ms_ >= 0 && boot - now_ms - sleep_delta_ms_ > 1000)
++            comp_->governor().slept();
++        sleep_delta_ms_ = boot - now_ms;
++    }
+     server_->handle(fds, first, now_ms);
+     comp_->arrange(now_ms);
+     slots_.follow(now_ms);
+diff --git a/native/cluster-render/src/service.h b/native/cluster-render/src/service.h
+index afde73fe..1bf649a4 100644
+--- a/native/cluster-render/src/service.h
++++ b/native/cluster-render/src/service.h
+@@ -125,6 +125,7 @@ private:
+     void log_minute(int64_t now_ms);
+     std::unique_ptr<CeilingMemory> memory_;
+     LinkTrace trace_;
++    int64_t sleep_delta_ms_ = -1;
+     int64_t second_ms_ = -1;
+     WriteStats written_;   /* every target's, at the last sample */
+     /* Every layer's writes since the start, gone layers' included, as
+diff --git a/native/cluster-render/src/slots.cpp b/native/cluster-render/src/slots.cpp
+index 8bc864bb..2b8d45a6 100644
+--- a/native/cluster-render/src/slots.cpp
++++ b/native/cluster-render/src/slots.cpp
+@@ -729,25 +729,6 @@ void SlotManager::drop_scene(int i)
+     status_gen_++;
+ }
+ 
+-void SlotManager::republish(int i, int64_t now_ms)
+-{
+-    const TargetSpec &spec = specs_[i];
+-    Target &t = t_[i];
+-    log_info("target %s: its scene file replaced: scene 0x%llx published again in place, the slot kept",
+-             spec.name.c_str(), (unsigned long long)spec.scene_id);
+-    scenes_->unpublish(spec);
+-    subs_[spec.scene_id] = Subscribers();   /* its renderer subscribes again */
+-    t.scene_ms = now_ms;
+-    status_gen_++;
+-    std::string err;
+-    if (scenes_->publish(spec, &err))
+-        return;
+-    t.scene = false;
+-    subs_.erase(spec.scene_id);
+-    take_down(i, now_ms);
+-    wait(i, Holder::None, true, "scene: " + err, now_ms);
+-}
+-
+ void SlotManager::unpublish_all()
+ {
+     for (size_t i = 0; i < t_.size(); i++)
+@@ -1785,29 +1766,22 @@ void SlotManager::tick(int64_t now_ms)
+         if (holding && (t.wanted || loads(i)))
+             poll_slots = true;
+ 
+-        /* A scene file came or went: published again, the stale scene
+-         * shown until then while nothing wants the target (its linger). */
++        /* Unpublishing drops the display's fetch and mapping. Release
++         * first and keep tracking the old renderer until it unsubscribes.
++         * An unwanted request keeps its scene through the linger. */
+         if (t.scene && (!t.requested || t.wanted) && scenes_->stale(spec)) {
+-            log_info("target %s: a scene file came or went: its scene goes and is published again", spec.name.c_str());
+             if (t.requested || t.kept || t.loaded) {
++                /* The same target still contends for the slot. Keep its
++                 * ladder, take-over spacing and not-ready retries across
++                 * file changes. */
++                take_down(i, now_ms);
+                 loss_hint_ = "scene file changed";
+-                release(i, now_ms);
++                set(i, TargetState::Idle, Holder::None, "", now_ms);
++                loss_hint_.clear();
+             }
+-            loss_hint_.clear();
+-            drop_scene(i);
+-        } else if (t.scene && scenes_->outdated(spec)) {
+-            if (t.requested) {
+-                republish(i, now_ms);
+-            } else {
+-                if (t.kept) {
+-                    take_down(i, now_ms);
+-                    set(i, TargetState::Waiting, Holder::None, "slot locked", now_ms, now_ms);
+-                } else if (t.loaded) {
+-                    take_down(i, now_ms);
+-                    set(i, TargetState::Idle, Holder::None, "", now_ms);
+-                }
++            t.fresh_retry = false;
++            if (settled(i, now_ms))
+                 drop_scene(i);
+-            }
+         }
+         const TargetState s = t.status.state;
+ 
+diff --git a/native/cluster-render/src/slots.h b/native/cluster-render/src/slots.h
+index 3b2d6037..13b7bd82 100644
+--- a/native/cluster-render/src/slots.h
++++ b/native/cluster-render/src/slots.h
+@@ -38,7 +38,8 @@
+  *   (Port::take_over), at most once per kTakeOverMs[] step: 1.5 s apart
+  *   four times, then 10 s, then every 30 s, the count starting over once
+  *   the target has been shown kTakeOverSettleMs, or when it is released
+- *   (a hold's only after kTakeOverSettleMs shown). The KOMBI shows ours
++ *   (a hold's only after kTakeOverSettleMs shown; a release for a scene
++ *   file change keeps it). The KOMBI shows ours
+  *   when the HMI's map is not mapped again first, a race lost about 30% of
+  *   the time (VERIFIED on the car); the HMI maps its content again, parked
+  *   behind ours, so it comes back when ours goes.
+@@ -121,13 +122,10 @@
+  *   and flushes nothing. The scene goes only when another target needs its
+  *   scene id: two targets with one scene id cannot both be requested (the
+  *   second waits until the first is released), and the second's request
+- *   takes the first's scene down before it publishes its own. A scene the
+- *   scenes report stale (a scene file came or went) is unpublished: a
+- *   requested target that is wanted is released first and asked for again,
+- *   one not wanted keeps it until its release (the linger). A requested
+- *   target whose scene is outdated (its file replaced) keeps its slot: its
+- *   scene is unpublished and published again at once, and the renderer's
+- *   subscription is awaited as after a showing (rendering, below).
++ *   takes the first's scene down before it publishes its own. A scene file arriving,
++ *   leaving or being replaced makes the publication stale. A wanted
++ *   target releases its slot and requests the new scene once the release
++ *   settles. An unwanted target keeps its scene through the linger.
+  * - Fallback: a target with TargetSpec::fallback_scene_id (the panel) goes
+  *   over to the fallback id, logged, until the service restarts, when the
+  *   display refuses its scene id as unknown (Refusal::UnknownContent). Its
+@@ -468,14 +466,8 @@ public:
+     /* The display took t's published scene again (parked or shown): the
+      * renderer that subscribed to it at the fetch got it whole. */
+     virtual void resent(const TargetSpec &, int64_t) {}
+-    /* t's published scene is not the one its content needs any more (a
+-     * scene file came or went, compositor.h): the slot manager takes it
+-     * down and publishes it again, at once while the target is wanted or
+-     * not requested, else once it is released. */
++    /* A scene file arrived, left or changed since publication. */
+     virtual bool stale(const TargetSpec &) const { return false; }
+-    /* t's published scene is of a file since replaced: published again in
+-     * place, the target not released (republish()). */
+-    virtual bool outdated(const TargetSpec &) const { return false; }
+ };
+ 
+ enum class TargetState { Idle, Acquiring, Parked, Shown, Lingering, Waiting, Unavailable, Loading, Loaded };
+@@ -517,8 +509,8 @@ public:
+     static const int64_t kVerdictMs = 1000;
+     /* Take-overs of the stock HMI's content: the gap after each, the last
+      * for every later one. The count starts over once the target has been
+-     * shown kTakeOverSettleMs, or when it is released (not a hold); the
+-     * first gap is then the least to the next. */
++     * shown kTakeOverSettleMs, or when it is released (not a hold, nor for
++     * a scene file change); the first gap is then the least to the next. */
+     static const int64_t kTakeOverMs[6];
+     static const int64_t kTakeOverSettleMs = 10000;
+     /* A report of a disabled slot holds its targets' requests this long at
+@@ -897,9 +889,6 @@ private:
+     bool lock_trusted(int i, int64_t now_ms) const;
+     void take_down(int i, int64_t now_ms);
+     void drop_scene(int i);
+-    /* A requested target's scene unpublished and published again, the
+-     * target kept requested; refused, it waits on the ladder. */
+-    void republish(int i, int64_t now_ms);
+     /* The last release of the target's scene id is confirmed by the display
+      * and its renderer has unsubscribed, or neither is awaited any longer. */
+     bool settled(int i, int64_t now_ms) const;
+diff --git a/native/cluster-render/test/governor_test.cpp b/native/cluster-render/test/governor_test.cpp
+index 40b8432b..b7837241 100644
+--- a/native/cluster-render/test/governor_test.cpp
++++ b/native/cluster-render/test/governor_test.cpp
+@@ -11,7 +11,9 @@
+  * from above 4000 KB/s bars that level for the run, at or below 4000 KB/s it
+  * comes back; evidence with no upload going is not counted; the reason names
+  * the evidence; evidence of one kind every frame is logged once every 10 s,
+- * saying how many were not, and still counted each time. */
++ * saying how many were not, and still counted each time; the display link
++ * lost (the display service gone just after a heartbeat silence with writes
++ * going, and away a minute) is a removal, nothing else around a loss is. */
+ #include <cstdio>
+ #include <string>
+ #include <vector>
+@@ -317,6 +319,66 @@ static void idle_link()
+     ok("while writes go it is", r.kb() == 5000);
+ }
+ 
++/* The display service gone with a target shown within 5 s of a counted
++ * heartbeat silence, and not back within a minute: the link lost, a
++ * removal. */
++static void link_lost()
++{
++    Rig r;
++    r.g.evidence(Evidence::LinkStall, r.now);
++    r.run(700, true);
++    r.g.display_gone(r.now);
++    r.run(59000, false);
++    const bool waited = r.kb() == 5500;
++    r.run(1100, false);
++    ok("a link loss: nothing for a minute, then a removal at 5500: cap and run's ceiling 5000",
++       waited && r.kb() == 5000 && r.g.ceiling() / KB == 5000 && r.g.removal_level() / KB == 5500 &&
++           r.g.reason().find("1 x display link lost") != std::string::npos &&
++           r.g.reason().find("held 10 min") != std::string::npos);
++    r.g.display_back(r.now);
++    r.run(100, true);
++    ok("the display back after it: still counted", r.kb() == 5000);
++
++    Rig b;   /* back within the minute: a KOMBI restart */
++    b.g.evidence(Evidence::LinkStall, b.now);
++    b.run(700, true);
++    b.g.display_gone(b.now);
++    b.run(30000, false);
++    b.g.display_back(b.now);
++    b.run(60000, false);
++    ok("back within a minute: not counted", b.kb() == 5500 && b.g.removal_level() == 0);
++
++    Rig o;   /* heartbeats silent with no writes going: a switch-off */
++    o.run(2000, false);
++    o.g.evidence(Evidence::LinkStall, o.now);
++    o.run(300, false);
++    o.g.display_gone(o.now);
++    o.run(120000, false);
++    ok("heartbeats silent with no writes going, then gone: not counted", o.kb() == 5500 && o.g.removal_level() == 0);
++
++    Rig n;   /* heartbeats answered up to the loss */
++    n.run(2000, true);
++    n.g.display_gone(n.now);
++    n.run(120000, false);
++    ok("gone with heartbeats answered: not counted", n.kb() == 5500 && n.g.removal_level() == 0);
++
++    Rig e;   /* the silence too long before */
++    e.g.evidence(Evidence::LinkStall, e.now);
++    e.run(6000, true);
++    e.g.display_gone(e.now);
++    e.run(120000, false);
++    ok("gone 6 s after the silence: not counted", e.kb() == 5500 && e.g.removal_level() == 0);
++
++    Rig f;   /* a stall that stepped the cap down still marks the silence */
++    f.stall();
++    f.run(500, true);
++    const bool stepped = f.kb() == 5000;
++    f.g.display_gone(f.now);
++    f.run(61000, false);
++    ok("a silence whose stalls stepped the cap down, then gone a minute: a removal at 5000",
++       stepped && f.kb() == 4500 && f.g.removal_level() / KB == 5000);
++}
++
+ static void unlimited()
+ {
+     GovernorConfig c;
+@@ -374,6 +436,7 @@ int main()
+     removal_holds();
+     barred();
+     idle_link();
++    link_lost();
+     unlimited();
+     std::printf(failures ? "%d FAILED\n" : "all ok\n", failures);
+     return failures ? 1 : 0;
+diff --git a/native/cluster-render/test/ramses_check.cpp b/native/cluster-render/test/ramses_check.cpp
+index f9773af5..a676f0c8 100644
+--- a/native/cluster-render/test/ramses_check.cpp
++++ b/native/cluster-render/test/ramses_check.cpp
+@@ -18,7 +18,7 @@
+  * the service sets): loaded as the panel's scene through the compositor,
+  * every edit kind read back from the library, the needle turned at 30 edits
+  * a second, the sequences played, skipped and played again, unpublished for the HUD's shared scene id, loaded again with every kept
+- * edit, replaced in place by a second file, dropped with the resources its
++ * edit, replaced by a second file, dropped with the resources its
+  * loads made; a file of another scene id refused.
+  * Run by `make test-ramses ROOTFS=<dir>`;
+  * built with CRS_RAMSES27 against iDrive 8's RAMSES 27 (graph_ramses27.h),
+@@ -1763,8 +1763,8 @@ int main()
+     ed->add("--rotate ^needle_pivot$=0,0,60\n--uniform ^needle$:u_color=1,0,0,1\n--set level=0.75\n"
+             "--hide ^quad$\n--viewport ^main_cam$=0,0,960,360\n--pass-off ^glow_pass$");
+     run(500);
+-    ok("another file in place: loaded and edited, the slot not asked for again, no resource more",
+-       comp.state(sc, &reason) == LayerState::Shown && gauge_edited(client, 60) && port.requests == requests &&
++    ok("another file: requested again, loaded and edited, no resource more",
++       comp.state(sc, &reason) == LayerState::Shown && gauge_edited(client, 60) && port.requests == requests + 1 &&
+            resource_count(client, gpu.types().resource) == resources);
+ 
+     /* Layers over the file: a video and an effect drawn in its scene, in
+diff --git a/native/cluster-render/test/service_test.cpp b/native/cluster-render/test/service_test.cpp
+index 799949fa..e22cd885 100644
+--- a/native/cluster-render/test/service_test.cpp
++++ b/native/cluster-render/test/service_test.cpp
+@@ -2042,20 +2042,22 @@ static void scene_files()
+            has(ea.errors, "edit: '--hide ^nothing$' changed nothing: no node matches") && ea.layer[sc2] == "shown" &&
+            r.gpu.file("panel") && r.gpu.file("panel")->shown.pose.at("needle_pivot r")[2] == 10);
+ 
+-    /* Another file for the scene, in place. */
++    /* Two replacements within the same release. */
+     const std::string gauge2 = written(root + "/gauge2.scene", std::string(kGaugeScene) + "node extra -\n");
+     cr::SceneOptions so2 = so;
+     so2.file = gauge2;
+     so2.sha256 = {sha256_file(gauge2), rsha};
+     const int requests = r.port.requests, releases = r.port.releases, loads = r.gpu.loads;
++    a.scene(sc2, so);
++    a.edit(sc2, "--hide ^needle_pivot$");
++    r.pump(20);
+     ea.layer[sc2] = "";
+     a.scene(sc2, so2);
+     a.edit(sc2, "--rotate ^needle_pivot$=0,0,5");
+     r.pump(200);
+     const FakeFileScene *f2 = r.gpu.file("panel");
+-    ok("a file replaced in place: loaded, the slot neither released nor asked for again, the old edits gone, "
+-       "shown told again",
+-       r.port.requests == requests && r.port.releases == releases && r.gpu.loads == loads + 1 && f2 &&
++    ok("two replacements: one release and request, only the last file and edits, shown told again",
++       r.port.requests == requests + 1 && r.port.releases == releases + 1 && r.gpu.loads == loads + 1 && f2 &&
+            f2->names[FileScene::Node].size() == 7 && f2->shown.pose.at("needle_pivot r")[2] == 5 &&
+            ea.layer[sc2] == "shown" && has(r.svc->server().status_text(r.now), "gauge2.scene and 1 resource files") &&
+            has(r.svc->server().status_text(r.now), "1 edit lines kept"));
+@@ -5374,6 +5376,39 @@ int main()
+             std::printf("cleanup failed\n");
+     }
+ 
++    {
++        /* The display service gone with a target shown, heartbeat replies
++         * silent just before while writes went, and away a minute: the link
++         * lost, a removal at the cap, remembered. */
++        char tmpl[] = "/tmp/crs-ceiling.XXXXXX";
++        const std::string dir = mkdtemp(tmpl) ? tmpl : "/tmp";
++        const std::string file = dir + "/upload-ceiling";
++        { std::ofstream(file) << "ceiling_kb 5000\nclean_runs 1\n"; }
++        Rig lr(5500 * 1024);
++        lr.sc.ceiling.path = file;
++        lr.svc.reset();
++        lr.start();
++        lr.pump(2000);
++        Governor &gov = lr.svc->compositor().governor();
++        gov.activity(lr.now);
++        gov.evidence(Evidence::LinkStall, lr.now);
++        lr.pump(700);
++        lr.svc->slots().on_display_gone(lr.now);
++        lr.pump(30000);
++        std::string first;
++        std::ifstream in(file);
++        std::getline(in, first);
++        const bool waited = gov.cap() == 5000u * 1024 && first == "ceiling_kb 5000";
++        lr.pump(31000);
++        std::ifstream in2(file);
++        std::getline(in2, first);
++        ok("the display link lost at 5000: not counted for a minute, then the cap 4500 and 4500 remembered",
++           waited && gov.cap() == 4500u * 1024 && gov.ceiling() == 4500u * 1024 && first == "ceiling_kb 4500");
++        lr.svc.reset();
++        if (std::system(("rm -rf " + dir).c_str()) != 0)
++            std::printf("cleanup failed\n");
++    }
++
+     std::string text = r.svc->server().status_text(r.now);
+     ok("the status names the targets and the layers",
+        text.find("target map") != std::string::npos && text.find("image of overlay") != std::string::npos);
+diff --git a/native/cluster-render/test/slots_test.cpp b/native/cluster-render/test/slots_test.cpp
+index edb303d7..d27cb2b3 100644
+--- a/native/cluster-render/test/slots_test.cpp
++++ b/native/cluster-render/test/slots_test.cpp
+@@ -231,9 +231,12 @@ struct FakePort : Port {
+ };
+ 
+ struct FakeScenes : Scenes {
++    bool replaced = false;
++    bool stale(const TargetSpec &) const override { return replaced; }
+     bool fail = false;
+     bool publish(const TargetSpec &t, std::string *err) override
+     {
++        replaced = false;
+         calls.push_back("publish " + t.name);
+         if (fail) *err = "refused";
+         return !fail;
+@@ -1511,6 +1514,94 @@ static void fresh_retry_cleared()
+     ok("then requested", calls_are("request map") && r.now - asked == 1000);
+ }
+ 
++static void scene_replacement()
++{
++    Rig r;
++    std::vector<Evidence> evidence;
++    r.m.on_evidence = [&](Evidence e, const std::string &, int64_t) { evidence.push_back(e); };
++    r.m.want(1, true, false);
++    r.m.tick(r.now);
++    r.m.on_shown(kPanelScene, r.now);
++    r.m.on_subscription(kPanelScene, true, false, kRenderer, r.now);
++    r.run(1500);
++    joined();
++    r.port.confirm = false;
++    r.scenes.replaced = true;
++    r.m.tick(r.now);
++    r.run(50);
++    ok("replace: release before unpublishing", calls_are("release panel"));
++    r.port.confirm = true;
++    r.m.on_lost(kPanelScene, "fetch removed", r.now);
++    r.run(100);
++    ok("replace: await the renderer too", calls_are(""));
++    r.m.on_subscription(kPanelScene, false, false, kRenderer, r.now);
++    r.m.tick(r.now);
++    ok("replace: requested as soon as settled, no evidence",
++       calls_are("unpublish panel; publish panel; request panel") && evidence.empty());
++
++    r.m.on_subscription(kPanelScene, true, false, kRenderer, r.now);
++    r.m.on_shown(kPanelScene, r.now);
++    r.run(3000);
++    r.slot(kPanelSlot, 1, 0);
++    joined();
++    r.m.on_lost(kPanelScene, "fetch removed", r.now);
++    r.m.on_subscription(kPanelScene, false, false, kRenderer, r.now);
++    r.run(1990);
++    ok("display removal: evidence and a full wait",
++       calls_are("release panel") && evidence == std::vector<Evidence>{Evidence::Removal});
++    r.run(10);
++    ok("display removal: requested after 2 s", calls_are("request panel"));
++
++    r.m.on_parked(kPanelScene, r.now);
++    joined();
++    r.scenes.replaced = true;
++    r.run(1000);
++    ok("replace while parked: a full request at the minimum gap",
++       calls_are("release panel; unpublish panel; publish panel; request panel"));
++    r.m.on_shown(kPanelScene, r.now);
++    r.m.on_lost(kPanelScene, "fetch removed", r.now);
++    ok("the next display removal keeps its ladder step", r.m.status(1).retry_ms == r.now + 5000);
++    joined();
++
++    Rig f;
++    f.m.want(0, true, false);
++    f.m.tick(f.now);
++    f.m.on_refused(kMapScene, Refusal::FetchFailed, "fetch failed", f.now);
++    joined();
++    f.scenes.replaced = true;
++    f.run(990);
++    ok("replace during a fresh retry: the full request gap applies", calls_are("unpublish map"));
++    f.run(10);
++    ok("replacement requested at 1 s", calls_are("publish map; request map"));
++    for (int n = 0; n < SlotManager::kFreshRetries; n++) {
++        f.m.on_refused(kMapScene, Refusal::FetchFailed, "fetch failed", f.now);
++        f.run(250);
++        ok("replacement gets its own fresh retries", calls_are("release map; request map"));
++    }
++
++    Rig d;
++    d.m.want(0, true, false);
++    d.m.tick(d.now);
++    d.m.on_shown(kMapScene, d.now);
++    d.run(3000);
++    d.slot(kMapSlot, 1, 0);
++    d.m.on_lost(kMapScene, "fetch removed", d.now);
++    d.run(2000);
++    joined();
++    d.scenes.replaced = true;
++    d.run(1000);
++    ok("replace while asked for again after a display removal: requested at the minimum gap",
++       calls_are("release map; unpublish map; publish map; request map"));
++    for (int n = 0; n < SlotManager::kFreshRetries; n++) {
++        d.m.on_refused(kMapScene, Refusal::FetchFailed, "fetch failed", d.now);
++        d.run(250);
++    }
++    d.m.on_refused(kMapScene, Refusal::FetchFailed, "fetch failed", d.now);
++    ok("and then the removal's not-ready retries still apply",
++       d.m.status(0).retry_ms == d.now + SlotManager::kNotReadyRetryMs);
++    joined();
++}
++
+ static void release_confirmation()
+ {
+     Rig r;
+@@ -4503,6 +4594,43 @@ struct PreloadRig : Rig {
+     }
+ };
+ 
++static void replacement_while_inactive()
++{
++    Rig r;
++    r.m.want(0, true, false);
++    r.m.tick(r.now);
++    r.m.on_shown(kMapScene, r.now);
++    r.m.want(0, false, false);
++    r.m.tick(r.now);
++    joined();
++    r.scenes.replaced = true;
++    r.run(1500);
++    ok("replace during linger: the old scene stays until release", calls_are("") && r.m.published(0));
++    r.m.want(0, true, false);
++    r.m.tick(r.now);
++    ok("wanted again: the replacement is requested",
++       calls_are("release map; unpublish map; publish map; request map"));
++
++    PreloadRig p;
++    p.loaded();
++    p.scenes.replaced = true;
++    p.run(1000);
++    ok("replace a preload: the new scene is fetched without mapping",
++       calls_are("release panel; unpublish panel; publish panel; load panel"));
++
++    KeepRig k;
++    k.show_map();
++    k.lock_map();
++    joined();
++    k.scenes.replaced = true;
++    k.run(1000);
++    ok("replace while locked: release the kept fetch", !k.m.kept(0) && !k.m.published(0));
++    joined();
++    k.unlock_map();
++    k.m.tick(k.now);
++    ok("unlock: request the replacement in full", calls_are("publish map; request map"));
++}
++
+ static void preload_load_and_map()
+ {
+     PreloadRig r;
+@@ -5200,6 +5328,7 @@ int main()
+     warm_scenes();
+     shared_scene_in_use();
+     fresh_retry_cleared();
++    scene_replacement();
+     release_confirmation();
+     fresh_fetch_failed();
+     removal_retry();
+@@ -5240,6 +5369,7 @@ int main()
+     stalled_fetches();
+     failed_fetches();
+     boot_hold();
++    replacement_while_inactive();
+     preload_load_and_map();
+     preload_untouched();
+     preload_dropped();

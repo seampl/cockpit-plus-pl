@@ -15,11 +15,11 @@
       "kind": "app",
       "title": "Cockpit+",
       "description": "Cockpit+ for BMW iDrive 7 with FullView navigation, customizable instrument-cluster widgets and HUD. Version 0.9.39 adds adjustable feathered speed and right-widget backgrounds, configurable total mileage font size, dynamic trip mode labels (Since Start / Individual / Refuel / Charge / Ex Factory) from head-unit ResetLogic, flicker-free BC widget switching, and multi-source Media widget support for CarPlay, Android Auto, Bluetooth, USB, and FM/DAB Radio. Adds upstream Waze vision guidance and speed display filtering.",
-      "version": "0.9.40",
+      "version": "0.9.41",
       "mguHmi": ["ID7"],
       "path": "apps/id7_cockpit_plus",
       "requires": {
-        "cluster-render": "2.9.12",
+        "cluster-render": "2.9.13",
         "waze-on-cluster": "2.9.12",
         "cockpit-fullview": "1.1.0"
       },

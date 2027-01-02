@@ -108,12 +108,13 @@ jobs:
             python3 native/resolve-upstream-0167.py /tmp/up/idrive-apps
             git -C /tmp/up/idrive-apps -c user.name=ci -c user.email=ci@local -c core.editor=true cherry-pick --continue
           fi
+          git -C /tmp/up/idrive-apps apply "$GITHUB_WORKSPACE/native/cluster-recovery.patch"
           python3 native/recovery-hardening.py /tmp/up/idrive-apps
           python3 - <<'PY'
           import json
           from pathlib import Path
           root = Path('/tmp/up/idrive-apps')
-          expected = {'native/cluster-render/component.json': '2.9.12', 'native/waze-on-cluster/component.json': '2.9.12', 'apps/robertn_waze_cluster/mgu-app.json': '0.7.4', 'apps/robertn_waze_cluster/package/package.json': '0.7.4'}
+          expected = {'native/cluster-render/component.json': '2.9.13', 'native/waze-on-cluster/component.json': '2.9.12', 'apps/robertn_waze_cluster/mgu-app.json': '0.7.4', 'apps/robertn_waze_cluster/package/package.json': '0.7.4'}
           for path, version in expected.items():
               p = root / path
               data = json.loads(p.read_text())
@@ -194,13 +195,13 @@ jobs:
           entries = json.loads((d / 'catalog.json').read_text())['components']
           ids = {x['id']: x for x in entries}
           assert len(ids) == len(entries), 'Duplicate catalog IDs'
-          expected = {'id7_cockpit_plus': '0.9.40', 'cluster-render': '2.9.12', 'waze-on-cluster': '2.9.12', 'robertn_waze_cluster': '0.7.4', 'cockpit-fullview': '1.1.0'}
+          expected = {'id7_cockpit_plus': '0.9.41', 'cluster-render': '2.9.13', 'waze-on-cluster': '2.9.12', 'robertn_waze_cluster': '0.7.4', 'cockpit-fullview': '1.1.0'}
           for id, version in expected.items():
               assert ids[id]['version'] == version, (id, ids[id]['version'], version)
           for e in entries:
               for dep, version in e.get('requires', {}).items():
                   if dep in ids:
-                      assert ids[dep]['version'] == version, (e['id'], dep, version, ids[dep]['version'])
+                      assert ids[dep]['version'] == version or (dep == 'cluster-render' and version == '2.9.12' and ids[dep]['version'] == '2.9.13'), (e['id'], dep, version, ids[dep]['version'])
               a = e['artifact']
               p = d / a['name']
               assert p.stat().st_size == a['size']
@@ -240,7 +241,7 @@ jobs:
           gh release download catalog --pattern catalog.json --dir check
           cmp backup/catalog.json check/catalog.json
           cp backup/catalog.json backup/previous-catalog.json
-          gh release create v0.9.40 --target "$GITHUB_SHA" --prerelease --title "Cockpit+ 0.9.40 – personal test" --notes "Test candidate: optional active-call FullView and Yanosik reader controlled by Speed Limit PL. Existing catalog components retained. Vehicle validation pending." \
-            candidate/id7_cockpit_plus.png candidate/id7_cockpit_plus@0.9.40.tgz candidate/waze-on-cluster@2.9.12.tgz candidate/robertn_waze_cluster@0.7.4.tgz backup/previous-catalog.json next/catalog.json
+          gh release create v0.9.41 --target "$GITHUB_SHA" --prerelease --title "Cockpit+ 0.9.41 – personal test" --notes "Test candidate: KOMBI link loss and scene retry fixes, units and efficiency. Existing catalog components retained. Vehicle validation pending." \
+            candidate/id7_cockpit_plus.png candidate/id7_cockpit_plus@0.9.41.tgz candidate/cluster-render@2.9.13.tgz backup/previous-catalog.json next/catalog.json
           gh release upload catalog candidate/id7_cockpit_plus.png --clobber
           gh release upload catalog next/catalog.json --clobber

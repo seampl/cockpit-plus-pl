@@ -30,7 +30,7 @@ app = 'apps/robertn_waze_cluster/'
 versions = {
     app + 'mgu-app.json': ('0.7.4', {'waze-on-cluster': '2.9.12'}),
     app + 'package/package.json': ('0.7.4', None),
-    cr + 'component.json': ('2.9.12', None),
+    cr + 'component.json': ('2.9.13', None),
     woc + 'component.json': ('2.9.12', {'cluster-render': '2.9.12'}),
 }
 conflicts = set(git('diff', '--name-only', '--diff-filter=U').splitlines())
